@@ -12,6 +12,7 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_state.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/edit_movement_dialog.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
@@ -115,6 +116,17 @@ Future<void> _confirmClear(BuildContext context) async {
   );
   if (confirmed != true || !context.mounted) return;
   context.read<MovementsBloc>().add(const MovementsCleared());
+}
+
+/// Reto 1: abre el formulario y, si el usuario guarda un cambio real, envía
+/// `MovementUpdated`. La pantalla no recalcula el saldo: lo hace el dominio.
+Future<void> _editMovement(BuildContext context, Movement movement) async {
+  final edited = await showDialog<Movement>(
+    context: context,
+    builder: (_) => EditMovementDialog(movement: movement),
+  );
+  if (edited == null || edited == movement || !context.mounted) return;
+  context.read<MovementsBloc>().add(MovementUpdated(edited));
 }
 
 /// Construye un movimiento de demostración y lo envía como evento.
@@ -292,6 +304,7 @@ class _SummaryView extends StatelessWidget {
               MovementTile(
                 movement: movement,
                 hideAmount: privacy.hidden,
+                onEdit: () => _editMovement(context, movement),
                 onDelete: () => context.read<MovementsBloc>().add(
                   MovementRemoved(movement.id),
                 ),

@@ -145,6 +145,11 @@ class _FailingRepository implements WalletRepository {
   }
 
   @override
+  Future<WalletSummary> updateMovement(Movement movement) async {
+    throw Exception('Servicio no disponible');
+  }
+
+  @override
   Future<WalletSummary> clearMovements() async {
     throw Exception('Servicio no disponible');
   }

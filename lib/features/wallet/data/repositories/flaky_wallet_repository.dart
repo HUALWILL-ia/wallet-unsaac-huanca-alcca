@@ -6,7 +6,8 @@ import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_reposit
 /// [delegate].
 ///
 /// - [loadFailures]: cuántas lecturas iniciales fallan antes de responder.
-/// - [writeFailures]: cuántas escrituras (alta, baja, limpieza) fallan.
+/// - [writeFailures]: cuántas escrituras (alta, baja, edición, limpieza)
+///   fallan.
 ///
 /// Solo se usa para evidenciar en el emulador los estados de error:
 /// `flutter run --dart-define=SIMULAR_ERROR=carga` o `=alta`.
@@ -40,6 +41,10 @@ class FlakyWalletRepository implements WalletRepository {
   @override
   Future<WalletSummary> removeMovement(String movementId) =>
       _write(() => delegate.removeMovement(movementId));
+
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) =>
+      _write(() => delegate.updateMovement(movement));
 
   @override
   Future<WalletSummary> clearMovements() =>

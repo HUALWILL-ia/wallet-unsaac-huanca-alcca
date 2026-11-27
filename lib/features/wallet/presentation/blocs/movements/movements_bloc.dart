@@ -10,11 +10,12 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 /// estados ([MovementsState]). No conoce widgets, `BuildContext` ni Firebase:
 /// esa separación permite probarlo con `blocTest` en milisegundos.
 class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
-    MovementsBloc({required this._repository})
+  MovementsBloc({required this._repository})
     : super(const MovementsInitial()) {
     on<MovementsStarted>(_onStarted);
     on<MovementAdded>(_onAdded);
     on<MovementRemoved>(_onRemoved);
+    on<MovementUpdated>(_onUpdated);
     on<MovementsCleared>(_onCleared);
   }
 
@@ -28,6 +29,8 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   static const String removeFailureMessage =
       'No se pudo eliminar el movimiento.';
   static const String clearFailureMessage = 'No se pudo vaciar el historial.';
+  static const String updateFailureMessage =
+      'No se pudo actualizar el movimiento.';
 
   Future<void> _onStarted(
     MovementsStarted event,
@@ -55,6 +58,20 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       emit,
       removeFailureMessage,
       () => _repository.removeMovement(event.movementId),
+    );
+  }
+
+  /// Reto 1: el saldo nuevo lo calcula `WalletSummary` (dominio) a partir
+  /// del resumen que devuelve el repositorio; ni el bloc ni la pantalla
+  /// recalculan totales.
+  Future<void> _onUpdated(
+    MovementUpdated event,
+    Emitter<MovementsState> emit,
+  ) {
+    return _execute(
+      emit,
+      updateFailureMessage,
+      () => _repository.updateMovement(event.movement),
     );
   }
 

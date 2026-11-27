@@ -21,6 +21,11 @@ abstract interface class WalletRepository {
   /// Si el identificador no existe, la operación no falla: es idempotente.
   Future<WalletSummary> removeMovement(String movementId);
 
+  /// Reto 1: reemplaza el movimiento con el mismo `id`, en la misma
+  /// posición, y devuelve el resumen resultante. Si el `id` no existe, no
+  /// cambia nada (idempotente, igual que la baja).
+  Future<WalletSummary> updateMovement(Movement movement);
+
   /// Vacía el historial y devuelve el resumen resultante.
   Future<WalletSummary> clearMovements();
 }

@@ -13,6 +13,7 @@ class MovementTile extends StatelessWidget {
     required this.movement,
     this.hideAmount = false,
     this.onDelete,
+    this.onEdit,
   });
 
   final Movement movement;
@@ -22,6 +23,9 @@ class MovementTile extends StatelessWidget {
 
   /// Acción de eliminación. Si es nula, no se muestra el botón.
   final VoidCallback? onDelete;
+
+  /// Reto 1: acción de edición. Si es nula, no se muestra el botón.
+  final VoidCallback? onEdit;
 
   static const Color _incomeLight = Color(0xFF2E7D32);
   static const Color _incomeDark = Color(0xFF81C784);
@@ -69,6 +73,13 @@ class MovementTile extends StatelessWidget {
               semanticsLabel: hideAmount ? kMaskedSemantics : null,
               style: TextStyle(color: accent, fontWeight: FontWeight.w600),
             ),
+            if (onEdit != null)
+              IconButton(
+                tooltip: 'Editar ${movement.title}',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.edit_outlined, size: 20),
+                onPressed: onEdit,
+              ),
             if (onDelete != null)
               IconButton(
                 tooltip: 'Eliminar ${movement.title}',
