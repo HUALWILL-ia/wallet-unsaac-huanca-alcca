@@ -1,3 +1,5 @@
+import 'package:equatable/equatable.dart';
+
 /// Tipo de movimiento financiero.
 enum MovementType { income, expense }
 
@@ -5,7 +7,11 @@ enum MovementType { income, expense }
 ///
 /// `amount` siempre es positivo; el signo se deriva del [type]. Esta decisión
 /// evita inconsistencias al sumar y simplifica el cálculo del saldo.
-class Movement {
+///
+/// Sesión 2: implementa `Equatable` porque viaja dentro del estado del
+/// `MovementsBloc`. Dos movimientos con los mismos valores deben ser iguales
+/// para que el bloc pueda comparar estados y no emita de más.
+class Movement extends Equatable {
   const Movement({
     required this.id,
     required this.title,
@@ -25,4 +31,8 @@ class Movement {
   bool get isIncome => type == MovementType.income;
 
   double get signedAmount => isIncome ? amount : -amount;
+
+  /// Todos los campos definen la identidad, incluida la fecha.
+  @override
+  List<Object?> get props => [id, title, category, amount, type, date];
 }

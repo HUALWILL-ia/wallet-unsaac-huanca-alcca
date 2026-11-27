@@ -5,10 +5,10 @@ import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/flaky_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 
-/// Reto 3: `flutter run --dart-define=SIMULAR_ERROR=true` hace que la primera
-/// carga falle y que la latencia sea mayor, para capturar carga, error y
-/// reintento en el emulador.
-const bool _simulateError = bool.fromEnvironment('SIMULAR_ERROR');
+/// Demostración de errores en el emulador (sin red ni Firebase):
+/// - `--dart-define=SIMULAR_ERROR=carga`: la primera carga falla (latencia 3 s).
+/// - `--dart-define=SIMULAR_ERROR=alta`: el primer alta, baja o limpieza falla.
+const String _simulateError = String.fromEnvironment('SIMULAR_ERROR');
 
 /// Punto de entrada de Wallet UNSAAC.
 ///
@@ -25,11 +25,17 @@ Future<void> main() async {
   final firebaseStatus = await FirebaseBootstrap.initialize();
   final themePreferences = await SharedPrefsThemePreferences.create();
   final initialThemeMode = await themePreferences.loadMode();
-  final walletRepository = _simulateError
-      ? FlakyWalletRepository(
-          InMemoryWalletRepository(latency: const Duration(seconds: 3)),
-        )
-      : InMemoryWalletRepository();
+  final walletRepository = switch (_simulateError) {
+    'carga' || 'true' => FlakyWalletRepository(
+      InMemoryWalletRepository(latency: const Duration(seconds: 3)),
+    ),
+    'alta' => FlakyWalletRepository(
+      InMemoryWalletRepository(latency: const Duration(seconds: 1)),
+      loadFailures: 0,
+      writeFailures: 1,
+    ),
+    _ => InMemoryWalletRepository(),
+  };
   runApp(
     WalletApp(
       firebaseStatus: firebaseStatus,

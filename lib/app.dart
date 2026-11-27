@@ -7,18 +7,24 @@ import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/cubit/balance_cubit.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
 
 /// Raíz de la aplicación.
 ///
-/// Aquí se inyectan las dependencias que el resto del árbol necesita:
-/// - `RepositoryProvider<WalletRepository>`: capa de datos disponible para
-///   cualquier pantalla o bloc.
-/// - `BlocProvider<ThemeCubit>`: estado global del tema.
-/// - `BlocProvider<PrivacyCubit>`: ocultar/mostrar importes (Reto 2).
-/// - `BlocProvider<BalanceCubit>`: carga del resumen con estados (Reto 3).
+/// Aquí se inyectan las dependencias que el resto del árbol necesita. El
+/// orden es obligatorio:
+/// 1. `MultiRepositoryProvider` expone el contrato `WalletRepository`.
+/// 2. `MultiBlocProvider` crea los blocs; el `MovementsBloc` lee el
+///    repositorio con `context.read`, por eso va debajo del paso 1.
+/// 3. `BlocBuilder<ThemeCubit, ThemeState>` reconstruye `MaterialApp`.
+///
+/// Blocs y cubits registrados:
+/// - `MovementsBloc` (Sesión 2): flujo de movimientos con eventos.
+/// - `ThemeCubit`: modo y color del tema (Sesión 1, Retos 1 y 4).
+/// - `PrivacyCubit`: ocultar o mostrar importes (Sesión 1, Reto 2).
 ///
 /// `BlocBuilder` escucha el `ThemeCubit` y reconstruye `MaterialApp` cuando
 /// cambia el modo claro/oscuro. Es el primer flujo evento → estado → interfaz
@@ -41,7 +47,8 @@ class WalletApp extends StatelessWidget {
   /// Modo leído en `main()` antes de `runApp`.
   final ThemeMode initialThemeMode;
 
-  /// Repositorio inyectable (Reto 3). Si es nulo se usa el de memoria.
+  /// Repositorio inyectable. Si es nulo se usa el de memoria. Permite probar
+  /// los estados de error con un repositorio que falla, sin red ni Firebase.
   final WalletRepository? walletRepository;
 
   @override
@@ -54,6 +61,15 @@ class WalletApp extends StatelessWidget {
       ],
       child: MultiBlocProvider(
         providers: [
+          // Sesión 2: el bloc recibe el contrato, no construye la
+          // implementación. lazy: false lo crea de inmediato y
+          // MovementsStarted inicia la carga.
+          BlocProvider<MovementsBloc>(
+            lazy: false,
+            create: (context) => MovementsBloc(
+              repository: context.read<WalletRepository>(),
+            )..add(const MovementsStarted()),
+          ),
           BlocProvider(
             create: (_) => ThemeCubit(
               initialMode: initialThemeMode,
@@ -62,12 +78,6 @@ class WalletApp extends StatelessWidget {
           ),
           // Reto 2: privacidad de importes, estado de presentación.
           BlocProvider(create: (_) => PrivacyCubit()),
-          // Reto 3: el Cubit recibe el repositorio por constructor y la
-          // carga empieza al crearlo.
-          BlocProvider(
-            create: (context) =>
-                BalanceCubit(context.read<WalletRepository>())..load(),
-          ),
         ],
         child: BlocBuilder<ThemeCubit, ThemeState>(
           builder: (context, themeState) {
