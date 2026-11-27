@@ -42,8 +42,22 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     await _execute(emit, loadFailureMessage, _repository.loadSummary);
   }
 
-  Future<void> _onAdded(MovementAdded event, Emitter<MovementsState> emit) {
-    return _execute(
+  /// Reto 2: si la lista ya está visible, primero se emite una copia con
+  /// `isSaving: true` y luego el resumen nuevo (`isSaving` vuelve a `false`
+  /// porque `MovementsReady(summary)` lo trae por defecto).
+  ///
+  /// Si el alta falla se emite `MovementsFailure`: el usuario debe enterarse
+  /// de que su movimiento NO se guardó, y una copia de Ready sin cambios lo
+  /// ocultaría. (El Reto 3 conserva la lista visible junto con el error.)
+  Future<void> _onAdded(
+    MovementAdded event,
+    Emitter<MovementsState> emit,
+  ) async {
+    final current = state;
+    if (current is MovementsReady) {
+      emit(current.copyWith(isSaving: true));
+    }
+    await _execute(
       emit,
       addFailureMessage,
       () => _repository.addMovement(event.movement),

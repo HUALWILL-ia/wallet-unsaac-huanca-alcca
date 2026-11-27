@@ -29,12 +29,26 @@ final class MovementsLoading extends MovementsState {
 /// Guarda el resumen y no la lista suelta: el resumen ya contiene los
 /// movimientos y calcula los totales en el dominio.
 final class MovementsReady extends MovementsState {
-  const MovementsReady(this.summary);
+  const MovementsReady(this.summary, {this.isSaving = false});
 
   final WalletSummary summary;
 
+  /// Reto 2: hay un alta en curso. La lista sigue visible y la interfaz
+  /// muestra un indicador de guardado en lugar de una pantalla de carga.
+  final bool isSaving;
+
+  /// Copia inmutable con cambios: el estado nunca se modifica en sitio.
+  MovementsReady copyWith({WalletSummary? summary, bool? isSaving}) {
+    return MovementsReady(
+      summary ?? this.summary,
+      isSaving: isSaving ?? this.isSaving,
+    );
+  }
+
+  /// `isSaving` forma parte de la igualdad: Ready(guardando) y Ready(listo)
+  /// con el mismo resumen son estados distintos y ambos se emiten.
   @override
-  List<Object?> get props => [summary];
+  List<Object?> get props => [summary, isSaving];
 }
 
 /// La última operación falló; [message] es apto para mostrarse al usuario.

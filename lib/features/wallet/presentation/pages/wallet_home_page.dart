@@ -80,8 +80,9 @@ class WalletHomePage extends StatelessWidget {
             onRetry: () =>
                 context.read<MovementsBloc>().add(const MovementsStarted()),
           ),
-          MovementsReady(:final summary) => _SummaryView(
+          MovementsReady(:final summary, :final isSaving) => _SummaryView(
             summary: summary,
+            isSaving: isSaving,
             firebaseStatus: firebaseStatus,
           ),
         },
@@ -223,10 +224,17 @@ class _SeedColorSwatch extends StatelessWidget {
 
 /// Contenido del estado de éxito: saldo, acciones y movimientos.
 class _SummaryView extends StatelessWidget {
-  const _SummaryView({required this.summary, required this.firebaseStatus});
+  const _SummaryView({
+    required this.summary,
+    required this.firebaseStatus,
+    this.isSaving = false,
+  });
 
   final WalletSummary summary;
   final FirebaseStatus firebaseStatus;
+
+  /// Reto 2: muestra «Guardando…» sin ocultar la lista.
+  final bool isSaving;
 
   @override
   Widget build(BuildContext context) {
@@ -260,8 +268,9 @@ class _SummaryView extends StatelessWidget {
             children: [
               Expanded(
                 child: FilledButton.tonalIcon(
-                  onPressed: () =>
-                      _addDemoMovement(context, MovementType.income),
+                  onPressed: isSaving
+                      ? null
+                      : () => _addDemoMovement(context, MovementType.income),
                   icon: const Icon(Icons.add_rounded),
                   label: const Text('Ingreso'),
                 ),
@@ -269,15 +278,19 @@ class _SummaryView extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () =>
-                      _addDemoMovement(context, MovementType.expense),
+                  onPressed: isSaving
+                      ? null
+                      : () => _addDemoMovement(context, MovementType.expense),
                   icon: const Icon(Icons.remove_rounded),
                   label: const Text('Egreso'),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 28),
+          if (isSaving)
+            const _SavingIndicator()
+          else
+            const SizedBox(height: 28),
           Row(
             children: [
               Expanded(
@@ -323,6 +336,33 @@ class _SummaryView extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Reto 2: indicador lineal de guardado. `liveRegion` hace que TalkBack
+/// anuncie «Guardando…» sin que el usuario tenga que buscarlo.
+class _SavingIndicator extends StatelessWidget {
+  const _SavingIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Semantics(
+        liveRegion: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const LinearProgressIndicator(),
+            const SizedBox(height: 4),
+            Text(
+              'Guardando…',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
       ),
     );
   }
