@@ -10,9 +10,8 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 /// estados ([MovementsState]). No conoce widgets, `BuildContext` ni Firebase:
 /// esa separación permite probarlo con `blocTest` en milisegundos.
 class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
-  MovementsBloc({required WalletRepository repository})
-    : _repository = repository,
-      super(const MovementsInitial()) {
+    MovementsBloc({required this._repository})
+    : super(const MovementsInitial()) {
     on<MovementsStarted>(_onStarted);
     on<MovementAdded>(_onAdded);
     on<MovementRemoved>(_onRemoved);

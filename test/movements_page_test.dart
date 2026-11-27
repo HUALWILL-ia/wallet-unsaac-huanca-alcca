@@ -5,6 +5,14 @@ import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/flaky_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 
+/// Pantalla de prueba alta (como un teléfono) para que la tarjeta de saldo y
+/// los siete movimientos estén construidos a la vez, sin desplazar la lista.
+void _useTallScreen(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 Widget _app(InMemoryWalletRepository repository) => WalletApp(
   firebaseStatus: const FirebaseStatus.notConfigured(),
   walletRepository: repository,
@@ -13,6 +21,7 @@ Widget _app(InMemoryWalletRepository repository) => WalletApp(
 void main() {
   group('Pantalla con MovementsBloc', () {
     testWidgets('muestra carga y luego el saldo y la lista', (tester) async {
+      _useTallScreen(tester);
       await tester.pumpWidget(
         _app(
           InMemoryWalletRepository(latency: const Duration(milliseconds: 100)),
@@ -29,6 +38,7 @@ void main() {
     testWidgets('el error de carga ofrece Reintentar y recupera el saldo', (
       tester,
     ) async {
+      _useTallScreen(tester);
       await tester.pumpWidget(
         WalletApp(
           firebaseStatus: const FirebaseStatus.notConfigured(),
@@ -53,12 +63,12 @@ void main() {
     testWidgets('el botón Ingreso envía MovementAdded y el saldo sube', (
       tester,
     ) async {
+      _useTallScreen(tester);
       await tester.pumpWidget(
         _app(InMemoryWalletRepository(latency: Duration.zero)),
       );
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Ingreso'));
       await tester.tap(find.text('Ingreso'));
       await tester.pumpAndSettle();
 
@@ -69,15 +79,13 @@ void main() {
     testWidgets('eliminar un movimiento envía MovementRemoved', (
       tester,
     ) async {
+      _useTallScreen(tester);
       await tester.pumpWidget(
         _app(InMemoryWalletRepository(latency: Duration.zero)),
       );
       await tester.pumpAndSettle();
 
-      final delete = find.byTooltip('Eliminar Sueldo de prácticas');
-      await tester.ensureVisible(delete);
-      await tester.pumpAndSettle();
-      await tester.tap(delete);
+      await tester.tap(find.byTooltip('Eliminar Sueldo de prácticas'));
       await tester.pumpAndSettle();
 
       expect(find.text('Sueldo de prácticas'), findsNothing);
@@ -87,6 +95,7 @@ void main() {
     testWidgets('vaciar historial pide confirmación y deja la lista vacía', (
       tester,
     ) async {
+      _useTallScreen(tester);
       await tester.pumpWidget(
         _app(InMemoryWalletRepository(latency: Duration.zero)),
       );
