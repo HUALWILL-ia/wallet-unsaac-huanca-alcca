@@ -17,7 +17,7 @@ Sesión 5.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 50 pruebas aprobadas (ver tabla de pruebas) |
+| `flutter test` | 75 pruebas aprobadas (taller + cuatro retos; ver tabla) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -50,14 +50,15 @@ flutter run
 
 La app abre con saldo `S/ 1,274.60` y siete movimientos. **Ingreso** y
 **Egreso** registran un movimiento de demostración, el ícono de papelera de
-cada fila lo elimina y el menú ⋮ → **Vaciar historial** borra todo tras una
-confirmación.
+cada fila lo elimina, el lápiz lo edita (Reto 1), el selector **Todos /
+Ingresos / Egresos** filtra la lista (Reto 4) y el menú ⋮ → **Vaciar
+historial** borra todo tras una confirmación.
 
 Modos de demostración de errores (no necesitan red ni Firebase):
 
 ```bash
 flutter run --dart-define=SIMULAR_ERROR=carga   # la primera carga falla
-flutter run --dart-define=SIMULAR_ERROR=alta    # la primera escritura falla
+flutter run --dart-define=SIMULAR_ERROR=alta    # la primera escritura falla (Retos 2 y 3)
 ```
 
 ## Configurar Firebase
@@ -138,12 +139,14 @@ Interfaz ──evento──▶ MovementsBloc ──operación──▶ WalletRep
 | `MovementAdded(movement)` | Registrar un movimiento. |
 | `MovementRemoved(movementId)` | Eliminar un movimiento (idempotente). |
 | `MovementsCleared` | Vaciar el historial. |
+| `MovementUpdated(movement)` | Reemplazar un movimiento editado (Reto 1). |
+| `MovementsFilterChanged(filter)` | Cambiar el filtro por tipo (Reto 4). |
 
 | Estados (`sealed MovementsState`) | Vista |
 |---|---|
 | `MovementsInitial` / `MovementsLoading` | Indicador de progreso. |
-| `MovementsReady(summary)` | Saldo, acciones y lista. |
-| `MovementsFailure(message)` | Mensaje y botón Reintentar. |
+| `MovementsReady(summary, isSaving, filter)` | Saldo, acciones y lista; «Guardando…» si `isSaving`. |
+| `MovementsFailure(message, summary)` | Sin `summary`: vista de error. Con `summary`: lista + SnackBar. |
 
 Decisiones:
 
@@ -164,6 +167,19 @@ Decisiones:
    `List.unmodifiable`, y el constructor copia la semilla con `List.of` para
    que una prueba no contamine a otra.
 
+## Retos
+
+| Reto | Rama | Qué se implementó | Decisión documentada |
+|---|---|---|---|
+| 1. Edición | `reto-1` | `Movement.copyWith` (sin `id`), `MovementUpdated`, `updateMovement`, formulario con validación. | `copyWith` no acepta `id`: si cambiara, la edición crearía otro movimiento. El repositorio reemplaza en la misma posición y es idempotente. |
+| 2. Guardado visible | `reto-2` | `isSaving` en `MovementsReady` con `copyWith` y `props`; «Guardando…» con `LinearProgressIndicator`. | Si el alta falla se emite `MovementsFailure`: una copia de Ready ocultaría que el movimiento no se guardó. Los botones se desactivan mientras guarda para evitar dobles altas. |
+| 3. Error visible | `reto-3` | `BlocListener` con `listenWhen`, SnackBar con «Reintentar» (`MovementsStarted`), repositorio inyectable en `WalletApp`. | `MovementsFailure` guarda el último resumen visible: así la pantalla distingue un fallo de carga inicial (vista de error) de uno de alta/baja (lista + SnackBar) sin banderas extra. |
+| 4. Filtro | `reto-4` | `MovementFilter`, `filter` y `visibleMovements` en Ready, `MovementsFilterChanged`, `SegmentedButton`. | El filtro es estado de presentación, no del dominio. `BlocSelector` reconstruye solo la lista y `buildWhen` evita reconstruir la tarjeta de saldo. Tras un error vuelve a «Todos». |
+
+Accesibilidad: tooltips descriptivos en editar, eliminar y cada segmento del
+filtro; `Semantics(liveRegion: true)` anuncia «Guardando…» a los lectores de
+pantalla.
+
 ## Pruebas
 
 | Archivo | Pruebas | Qué verifica |
@@ -171,9 +187,13 @@ Decisiones:
 | `movements_bloc_test.dart` | 9 | Estado inicial, carga, **alta**, **baja**, supresión de estado repetido, limpieza y errores de lectura, alta y baja. |
 | `movements_state_test.dart` | 5 | Igualdad por valor de `Movement`, `WalletSummary` y estados. |
 | `movements_page_test.dart` | 5 | Pantalla: carga → lista, error → Reintentar, Ingreso, eliminar y vaciar con diálogo. |
+| `reto1_edicion_test.dart` | 7 | `copyWith` conserva el id, posición y saldo tras editar, id inexistente, error y formulario. |
+| `reto2_guardado_test.dart` | 6 | Secuencia `[Ready(isSaving: true), Ready(isSaving: false)]`, sin emisiones repetidas, error e indicador en pantalla. |
+| `reto3_error_visible_test.dart` | 5 | Fallo con resumen, fallo de carga inicial, reintento, SnackBar único y botón Reintentar. |
+| `reto4_filtro_test.dart` | 7 | Filtros ingresos, egresos y todos (saldo intacto), filtro conservado al agregar, evento ignorado sin lista y widget. |
 | `in_memory_wallet_repository_test.dart` | 1 | Totales de los datos de demostración. |
-| `wallet_summary_test.dart`, `money_format_test.dart` | — | Cálculos del dominio y formato (Sesión 1). |
-| `theme_*`, `seed_color_test.dart`, `privacy_*`, `widget_test.dart` | — | Retos de la Sesión 1. |
+| `wallet_summary_test.dart`, `money_format_test.dart` | 5 | Cálculos del dominio y formato (Sesión 1). |
+| `theme_*`, `seed_color_test.dart`, `privacy_*`, `widget_test.dart` | 25 | Retos de la Sesión 1. |
 
 Las tres pruebas obligatorias de D1 son *inicia en MovementsInitial*, *emite el
 resumen con el movimiento nuevo al agregar* y *emite el resumen sin el
