@@ -72,20 +72,48 @@ class WalletHomePage extends StatelessWidget {
           const SizedBox(width: 4),
         ],
       ),
-      body: BlocBuilder<MovementsBloc, MovementsState>(
-        builder: (context, state) => switch (state) {
-          MovementsInitial() || MovementsLoading() => const _LoadingView(),
-          MovementsFailure(:final message) => _ErrorView(
-            message: message,
-            onRetry: () =>
-                context.read<MovementsBloc>().add(const MovementsStarted()),
-          ),
-          MovementsReady(:final summary, :final isSaving) => _SummaryView(
-            summary: summary,
-            isSaving: isSaving,
-            firebaseStatus: firebaseStatus,
-          ),
+      // Reto 3: el listener avisa los fallos de alta, baja o edición con un
+      // SnackBar; el builder decide qué vista pintar.
+      body: BlocListener<MovementsBloc, MovementsState>(
+        listenWhen: (previous, current) =>
+            current is MovementsFailure &&
+            current.summary != null &&
+            previous != current,
+        listener: (context, state) {
+          final failure = state as MovementsFailure;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(failure.message),
+                action: SnackBarAction(
+                  label: 'Reintentar',
+                  onPressed: () => context.read<MovementsBloc>().add(
+                    const MovementsStarted(),
+                  ),
+                ),
+              ),
+            );
         },
+        child: BlocBuilder<MovementsBloc, MovementsState>(
+          builder: (context, state) => switch (state) {
+            MovementsInitial() || MovementsLoading() => const _LoadingView(),
+            // Fallo de alta, baja o edición: la lista no se pierde.
+            MovementsFailure(summary: final WalletSummary summary) =>
+              _SummaryView(summary: summary, firebaseStatus: firebaseStatus),
+            // Fallo de la carga inicial: no hay lista que mostrar.
+            MovementsFailure(:final message) => _ErrorView(
+              message: message,
+              onRetry: () =>
+                  context.read<MovementsBloc>().add(const MovementsStarted()),
+            ),
+            MovementsReady(:final summary, :final isSaving) => _SummaryView(
+              summary: summary,
+              isSaving: isSaving,
+              firebaseStatus: firebaseStatus,
+            ),
+          },
+        ),
       ),
     );
   }

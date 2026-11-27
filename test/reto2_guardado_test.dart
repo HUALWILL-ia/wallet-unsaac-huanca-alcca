@@ -86,7 +86,8 @@ void main() {
       act: (bloc) => bloc.add(MovementAdded(_newMovement)),
       expect: () => [
         MovementsReady(_before, isSaving: true),
-        const MovementsFailure(MovementsBloc.addFailureMessage),
+        // Desde el Reto 3 el error conserva el resumen visible.
+        MovementsFailure(MovementsBloc.addFailureMessage, summary: _before),
       ],
     );
 

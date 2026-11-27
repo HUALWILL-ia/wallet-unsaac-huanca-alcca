@@ -53,9 +53,11 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     MovementAdded event,
     Emitter<MovementsState> emit,
   ) async {
-    final current = state;
-    if (current is MovementsReady) {
-      emit(current.copyWith(isSaving: true));
+    // Reto 3: tras un fallo con lista visible, un nuevo intento también
+    // muestra «Guardando…» y un fallo repetido vuelve a notificarse.
+    final visible = _visibleSummary;
+    if (visible != null) {
+      emit(MovementsReady(visible, isSaving: true));
     }
     await _execute(
       emit,
@@ -115,7 +117,15 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       emit(MovementsReady(summary));
     } on Exception {
       if (emit.isDone) return;
-      emit(MovementsFailure(failureMessage));
+      emit(MovementsFailure(failureMessage, summary: _visibleSummary));
     }
   }
+
+  /// Reto 3: resumen que el usuario está viendo, si hay alguno. En la carga
+  /// inicial el estado es `MovementsLoading` y devuelve `null`.
+  WalletSummary? get _visibleSummary => switch (state) {
+    MovementsReady(:final summary) => summary,
+    MovementsFailure(:final summary) => summary,
+    _ => null,
+  };
 }
