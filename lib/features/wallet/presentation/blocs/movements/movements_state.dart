@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_filter.dart';
 
 /// Estados que el [MovementsBloc] puede emitir.
 ///
@@ -29,7 +31,11 @@ final class MovementsLoading extends MovementsState {
 /// Guarda el resumen y no la lista suelta: el resumen ya contiene los
 /// movimientos y calcula los totales en el dominio.
 final class MovementsReady extends MovementsState {
-  const MovementsReady(this.summary, {this.isSaving = false});
+  const MovementsReady(
+    this.summary, {
+    this.isSaving = false,
+    this.filter = MovementFilter.all,
+  });
 
   final WalletSummary summary;
 
@@ -37,18 +43,30 @@ final class MovementsReady extends MovementsState {
   /// muestra un indicador de guardado en lugar de una pantalla de carga.
   final bool isSaving;
 
+  /// Reto 4: tipo de movimientos visibles. No altera [summary] ni el saldo.
+  final MovementFilter filter;
+
+  /// Reto 4: movimientos que pasan el filtro, en el orden original.
+  List<Movement> get visibleMovements =>
+      summary.movements.where(filter.matches).toList(growable: false);
+
   /// Copia inmutable con cambios: el estado nunca se modifica en sitio.
-  MovementsReady copyWith({WalletSummary? summary, bool? isSaving}) {
+  MovementsReady copyWith({
+    WalletSummary? summary,
+    bool? isSaving,
+    MovementFilter? filter,
+  }) {
     return MovementsReady(
       summary ?? this.summary,
       isSaving: isSaving ?? this.isSaving,
+      filter: filter ?? this.filter,
     );
   }
 
-  /// `isSaving` forma parte de la igualdad: Ready(guardando) y Ready(listo)
-  /// con el mismo resumen son estados distintos y ambos se emiten.
+  /// `isSaving` y `filter` forman parte de la igualdad: si cambian, el estado
+  /// es distinto y se emite.
   @override
-  List<Object?> get props => [summary, isSaving];
+  List<Object?> get props => [summary, isSaving, filter];
 }
 
 /// La última operación falló; [message] es apto para mostrarse al usuario.

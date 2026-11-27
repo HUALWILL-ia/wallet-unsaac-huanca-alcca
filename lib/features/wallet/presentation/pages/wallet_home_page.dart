@@ -6,6 +6,7 @@ import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_filter.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
@@ -96,6 +97,13 @@ class WalletHomePage extends StatelessWidget {
             );
         },
         child: BlocBuilder<MovementsBloc, MovementsState>(
+          // Reto 4: si solo cambió el filtro, no se reconstruye la vista
+          // completa (tarjeta de saldo, acciones); de la lista se encarga
+          // un BlocSelector.
+          buildWhen: (previous, current) => !_onlyFilterChanged(
+            previous,
+            current,
+          ),
           builder: (context, state) => switch (state) {
             MovementsInitial() || MovementsLoading() => const _LoadingView(),
             // Fallo de alta, baja o edición: la lista no se pierde.
@@ -117,6 +125,15 @@ class WalletHomePage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Reto 4: `true` si entre dos estados Ready solo cambió el filtro.
+bool _onlyFilterChanged(MovementsState previous, MovementsState current) {
+  return previous is MovementsReady &&
+      current is MovementsReady &&
+      previous.summary == current.summary &&
+      previous.isSaving == current.isSaving &&
+      previous.filter != current.filter;
 }
 
 /// Pide confirmación antes de vaciar el historial.
@@ -337,21 +354,14 @@ class _SummaryView extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           if (summary.isEmpty)
             const _EmptyMovements()
-          else
-            for (final movement in summary.movements) ...[
-              MovementTile(
-                movement: movement,
-                hideAmount: privacy.hidden,
-                onEdit: () => _editMovement(context, movement),
-                onDelete: () => context.read<MovementsBloc>().add(
-                  MovementRemoved(movement.id),
-                ),
-              ),
-              const SizedBox(height: 10),
-            ],
+          else ...[
+            const _FilterBar(),
+            const SizedBox(height: 12),
+            _MovementList(hideAmount: privacy.hidden),
+          ],
           const SizedBox(height: 12),
           FirebaseStatusCard(status: firebaseStatus),
           const SizedBox(height: 16),
@@ -365,6 +375,92 @@ class _SummaryView extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Reto 4: selector de filtro. `BlocSelector` lo reconstruye solo cuando
+/// cambia el filtro, no cuando cambia el saldo o se guarda un movimiento.
+class _FilterBar extends StatelessWidget {
+  const _FilterBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocSelector<MovementsBloc, MovementsState, MovementFilter>(
+      selector: (state) => switch (state) {
+        MovementsReady(:final filter) => filter,
+        _ => MovementFilter.all,
+      },
+      builder: (context, filter) => SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<MovementFilter>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(
+              value: MovementFilter.all,
+              label: Text('Todos'),
+              tooltip: 'Mostrar todos los movimientos',
+            ),
+            ButtonSegment(
+              value: MovementFilter.income,
+              label: Text('Ingresos'),
+              tooltip: 'Mostrar solo ingresos',
+            ),
+            ButtonSegment(
+              value: MovementFilter.expense,
+              label: Text('Egresos'),
+              tooltip: 'Mostrar solo egresos',
+            ),
+          ],
+          selected: {filter},
+          onSelectionChanged: (selection) => context
+              .read<MovementsBloc>()
+              .add(MovementsFilterChanged(selection.first)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Reto 4: lista filtrada. Selecciona `visibleMovements` del estado; la
+/// tarjeta de saldo queda fuera de este selector y no se reconstruye.
+class _MovementList extends StatelessWidget {
+  const _MovementList({required this.hideAmount});
+
+  final bool hideAmount;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocSelector<MovementsBloc, MovementsState, List<Movement>>(
+      selector: (state) => switch (state) {
+        MovementsReady ready => ready.visibleMovements,
+        MovementsFailure(summary: final WalletSummary summary) =>
+          summary.movements,
+        _ => const <Movement>[],
+      },
+      builder: (context, movements) {
+        if (movements.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: Text('No hay movimientos de este tipo.')),
+          );
+        }
+        return Column(
+          children: [
+            for (final movement in movements) ...[
+              MovementTile(
+                movement: movement,
+                hideAmount: hideAmount,
+                onEdit: () => _editMovement(context, movement),
+                onDelete: () => context.read<MovementsBloc>().add(
+                  MovementRemoved(movement.id),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ],
+        );
+      },
     );
   }
 }

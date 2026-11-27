@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_filter.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 
@@ -17,6 +18,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     on<MovementRemoved>(_onRemoved);
     on<MovementUpdated>(_onUpdated);
     on<MovementsCleared>(_onCleared);
+    on<MovementsFilterChanged>(_onFilterChanged);
   }
 
   final WalletRepository _repository;
@@ -57,7 +59,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     // muestra «Guardando…» y un fallo repetido vuelve a notificarse.
     final visible = _visibleSummary;
     if (visible != null) {
-      emit(MovementsReady(visible, isSaving: true));
+      emit(MovementsReady(visible, isSaving: true, filter: _currentFilter));
     }
     await _execute(
       emit,
@@ -98,6 +100,18 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     return _execute(emit, clearFailureMessage, _repository.clearMovements);
   }
 
+  /// Reto 4: cambiar el filtro solo tiene sentido con la lista visible. No
+  /// consulta el repositorio ni toca el resumen: es una copia del estado.
+  void _onFilterChanged(
+    MovementsFilterChanged event,
+    Emitter<MovementsState> emit,
+  ) {
+    final current = state;
+    if (current is MovementsReady) {
+      emit(current.copyWith(filter: event.filter));
+    }
+  }
+
   /// Patrón común de las cuatro operaciones: ejecutar, emitir el resumen o
   /// emitir un estado de error. La interfaz nunca ve la excepción original,
   /// solo un mensaje que puede mostrar.
@@ -114,12 +128,20 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     try {
       final summary = await operation();
       if (emit.isDone) return;
-      emit(MovementsReady(summary));
+      // Reto 4: el filtro elegido se conserva al agregar, editar o eliminar.
+      emit(MovementsReady(summary, filter: _currentFilter));
     } on Exception {
       if (emit.isDone) return;
       emit(MovementsFailure(failureMessage, summary: _visibleSummary));
     }
   }
+
+  /// Reto 4: filtro activo. Tras un error o una recarga vuelve a «Todos»,
+  /// para que el usuario recupere el contexto completo de su historial.
+  MovementFilter get _currentFilter => switch (state) {
+    MovementsReady(:final filter) => filter,
+    _ => MovementFilter.all,
+  };
 
   /// Reto 3: resumen que el usuario está viendo, si hay alguno. En la carga
   /// inicial el estado es `MovementsLoading` y devuelve `null`.
