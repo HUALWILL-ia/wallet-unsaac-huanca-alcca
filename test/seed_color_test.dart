@@ -8,6 +8,8 @@ import 'package:wallet_unsaac/core/theme/seed_colors.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 
+import 'helpers/signed_in_auth.dart';
+
 const Color _azul = Color(0xFF1565C0);
 
 void main() {
@@ -61,7 +63,10 @@ void main() {
 
     testWidgets('el selector aplica el color a toda la app', (tester) async {
       await tester.pumpWidget(
-        const WalletApp(firebaseStatus: FirebaseStatus.notConfigured()),
+        WalletApp(
+        firebaseStatus: const FirebaseStatus.notConfigured(),
+        authRepository: signedInAuth(),
+      ),
       );
       await tester.pumpAndSettle();
 

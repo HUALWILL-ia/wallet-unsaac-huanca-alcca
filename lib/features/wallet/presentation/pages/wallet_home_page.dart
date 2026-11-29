@@ -4,6 +4,8 @@ import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/theme/seed_colors.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
+import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
+import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_filter.dart';
@@ -56,8 +58,10 @@ class WalletHomePage extends StatelessWidget {
           const _ThemeModeButton(),
           PopupMenuButton<String>(
             tooltip: 'Más opciones',
-            onSelected: (value) {
-              if (value == 'clear') _confirmClear(context);
+            onSelected: (value) => switch (value) {
+              'clear' => _confirmClear(context),
+              'logout' => _confirmLogout(context),
+              _ => null,
             },
             itemBuilder: (_) => const [
               PopupMenuItem(
@@ -65,6 +69,14 @@ class WalletHomePage extends StatelessWidget {
                 child: ListTile(
                   leading: Icon(Icons.delete_sweep_outlined),
                   title: Text('Vaciar historial'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              PopupMenuItem(
+                value: 'logout',
+                child: ListTile(
+                  leading: Icon(Icons.logout_rounded),
+                  title: Text('Cerrar sesión'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
@@ -134,6 +146,30 @@ bool _onlyFilterChanged(MovementsState previous, MovementsState current) {
       previous.summary == current.summary &&
       previous.isSaving == current.isSaving &&
       previous.filter != current.filter;
+}
+
+/// Sesión 3: pide confirmación y envía `AuthLogoutRequested`. El `AuthGate`
+/// muestra el acceso cuando el bloc emite `AuthUnauthenticated`.
+Future<void> _confirmLogout(BuildContext context) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('¿Cerrar sesión?'),
+      content: const Text('Tendrás que volver a ingresar tu correo y contraseña.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Cerrar sesión'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  context.read<AuthBloc>().add(const AuthLogoutRequested());
 }
 
 /// Pide confirmación antes de vaciar el historial.

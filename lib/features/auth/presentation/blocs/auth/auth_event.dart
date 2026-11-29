@@ -1,0 +1,43 @@
+import 'package:equatable/equatable.dart';
+
+/// Intenciones del flujo de autenticación.
+sealed class AuthEvent extends Equatable {
+  const AuthEvent();
+
+  @override
+  List<Object?> get props => const [];
+}
+
+/// Pide observar el estado de sesión y escuchar sus cambios.
+final class AuthStarted extends AuthEvent {
+  const AuthStarted();
+}
+
+/// Pide iniciar sesión con correo y contraseña.
+///
+/// La contraseña viaja solo hasta el bloc: nunca se guarda en un estado.
+final class AuthLoginRequested extends AuthEvent {
+  const AuthLoginRequested({required this.email, required this.password});
+
+  final String email;
+  final String password;
+
+  @override
+  List<Object?> get props => [email, password];
+}
+
+/// Pide registrar una cuenta nueva.
+final class AuthRegisterRequested extends AuthEvent {
+  const AuthRegisterRequested({required this.email, required this.password});
+
+  final String email;
+  final String password;
+
+  @override
+  List<Object?> get props => [email, password];
+}
+
+/// Pide cerrar la sesión actual.
+final class AuthLogoutRequested extends AuthEvent {
+  const AuthLogoutRequested();
+}

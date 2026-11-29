@@ -3,12 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet_unsaac/app.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 
+import 'helpers/signed_in_auth.dart';
+
 void main() {
   testWidgets('la pantalla principal muestra el saldo de demostración', (
     tester,
   ) async {
     await tester.pumpWidget(
-      const WalletApp(firebaseStatus: FirebaseStatus.notConfigured()),
+      WalletApp(
+        firebaseStatus: const FirebaseStatus.notConfigured(),
+        authRepository: signedInAuth(),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -29,7 +34,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const WalletApp(firebaseStatus: FirebaseStatus.notConfigured()),
+      WalletApp(
+        firebaseStatus: const FirebaseStatus.notConfigured(),
+        authRepository: signedInAuth(),
+      ),
     );
     await tester.pumpAndSettle();
 

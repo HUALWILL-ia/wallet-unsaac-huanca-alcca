@@ -6,13 +6,18 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/masked_amount.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
+import 'helpers/signed_in_auth.dart';
+
 void main() {
   group('Saldo privado en la interfaz (Reto 2)', () {
     testWidgets('el ojo oculta y restaura saldo, ingresos y egresos', (
       tester,
     ) async {
       await tester.pumpWidget(
-        const WalletApp(firebaseStatus: FirebaseStatus.notConfigured()),
+        WalletApp(
+        firebaseStatus: const FirebaseStatus.notConfigured(),
+        authRepository: signedInAuth(),
+      ),
       );
       await tester.pumpAndSettle();
 

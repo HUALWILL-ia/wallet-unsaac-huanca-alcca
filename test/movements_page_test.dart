@@ -5,6 +5,8 @@ import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/flaky_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 
+import 'helpers/signed_in_auth.dart';
+
 /// Pantalla de prueba alta (como un teléfono) para que la tarjeta de saldo y
 /// los siete movimientos estén construidos a la vez, sin desplazar la lista.
 void _useTallScreen(WidgetTester tester) {
@@ -15,6 +17,7 @@ void _useTallScreen(WidgetTester tester) {
 
 Widget _app(InMemoryWalletRepository repository) => WalletApp(
   firebaseStatus: const FirebaseStatus.notConfigured(),
+  authRepository: signedInAuth(),
   walletRepository: repository,
 );
 
@@ -27,6 +30,9 @@ void main() {
           InMemoryWalletRepository(latency: const Duration(milliseconds: 100)),
         ),
       );
+      // Sesión 3: el primer cuadro es el AuthGate; un pump más resuelve la
+      // sesión y muestra la billetera cargando.
+      await tester.pump();
       expect(find.text('Cargando tus movimientos...'), findsOneWidget);
 
       await tester.pumpAndSettle();
@@ -42,6 +48,7 @@ void main() {
       await tester.pumpWidget(
         WalletApp(
           firebaseStatus: const FirebaseStatus.notConfigured(),
+          authRepository: signedInAuth(),
           walletRepository: FlakyWalletRepository(
             InMemoryWalletRepository(latency: Duration.zero),
           ),

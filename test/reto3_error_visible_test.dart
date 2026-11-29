@@ -13,6 +13,8 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 
+import 'helpers/signed_in_auth.dart';
+
 final Movement _income = Movement(
   id: 'tx-001',
   title: 'Sueldo de prácticas',
@@ -101,6 +103,7 @@ void main() {
       await tester.pumpWidget(
         WalletApp(
           firebaseStatus: const FirebaseStatus.notConfigured(),
+          authRepository: signedInAuth(),
           walletRepository: _failsFirstWrite(),
         ),
       );
@@ -134,6 +137,7 @@ void main() {
       await tester.pumpWidget(
         WalletApp(
           firebaseStatus: const FirebaseStatus.notConfigured(),
+          authRepository: signedInAuth(),
           walletRepository: _failsFirstWrite(),
         ),
       );
