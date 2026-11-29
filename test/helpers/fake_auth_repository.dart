@@ -9,10 +9,10 @@ import 'package:wallet_unsaac/features/auth/domain/repositories/auth_repository.
 class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({
     this.user,
-    Stream<AuthUser?>? stream,
+    this._stream,
     this.signInResult,
     this.registerResult,
-  }) : _stream = stream;
+  });
 
   final AuthUser? user;
   final Stream<AuthUser?>? _stream;
