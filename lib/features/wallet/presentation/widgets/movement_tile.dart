@@ -14,6 +14,7 @@ class MovementTile extends StatelessWidget {
     this.hideAmount = false,
     this.onDelete,
     this.onEdit,
+    this.onTap,
   });
 
   final Movement movement;
@@ -26,6 +27,9 @@ class MovementTile extends StatelessWidget {
 
   /// Reto 1: acción de edición. Si es nula, no se muestra el botón.
   final VoidCallback? onEdit;
+
+  /// Sesión 4: abrir el detalle. El tile no conoce las rutas.
+  final VoidCallback? onTap;
 
   static const Color _incomeLight = Color(0xFF2E7D32);
   static const Color _incomeDark = Color(0xFF81C784);
@@ -40,6 +44,7 @@ class MovementTile extends StatelessWidget {
 
     return Card(
       child: ListTile(
+        onTap: onTap,
         contentPadding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
         leading: CircleAvatar(
           backgroundColor: accent.withValues(alpha: 0.12),

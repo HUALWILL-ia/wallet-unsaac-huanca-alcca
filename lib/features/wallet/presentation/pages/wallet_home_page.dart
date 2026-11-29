@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
+import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/core/theme/seed_colors.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
@@ -173,8 +175,9 @@ Future<void> _editDisplayName(BuildContext context) async {
   context.read<AuthBloc>().add(AuthDisplayNameChanged(name));
 }
 
-/// Sesión 3: pide confirmación y envía `AuthLogoutRequested`. El `AuthGate`
-/// muestra el acceso cuando el bloc emite `AuthUnauthenticated`.
+/// Sesión 3: pide confirmación y envía `AuthLogoutRequested`. El guardián del
+/// enrutador (Sesión 4) lleva al acceso cuando el bloc emite
+/// `AuthUnauthenticated`.
 Future<void> _confirmLogout(BuildContext context) async {
   final confirmed = await showDialog<bool>(
     context: context,
@@ -520,6 +523,12 @@ class _MovementList extends StatelessWidget {
                 movement: movement,
                 hideAmount: hideAmount,
                 onEdit: () => _editMovement(context, movement),
+                // Sesión 4: el detalle se abre con la ruta nombrada y el id
+                // como parámetro de ruta.
+                onTap: () => context.pushNamed(
+                  AppRoutes.movementDetailName,
+                  pathParameters: {'id': movement.id},
+                ),
                 onDelete: () => context.read<MovementsBloc>().add(
                   MovementRemoved(movement.id),
                 ),

@@ -13,6 +13,9 @@ void main() {
     testWidgets('el ojo oculta y restaura saldo, ingresos y egresos', (
       tester,
     ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         WalletApp(
         firebaseStatus: const FirebaseStatus.notConfigured(),

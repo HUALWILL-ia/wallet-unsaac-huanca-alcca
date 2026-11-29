@@ -27,12 +27,19 @@ void main() {
       _useTallScreen(tester);
       await tester.pumpWidget(
         _app(
-          InMemoryWalletRepository(latency: const Duration(milliseconds: 100)),
+          InMemoryWalletRepository(
+            latency: const Duration(milliseconds: 600),
+          ),
         ),
       );
-      // Sesión 3: el primer cuadro es el AuthGate; un pump más resuelve la
-      // sesión y muestra la billetera cargando.
-      await tester.pump();
+      // Sesión 4: el primer cuadro es la ruta /splash; unos cuadros más
+      // resuelven la sesión y el guardián abre la billetera, aún cargando.
+      for (var i = 0; i < 10; i++) {
+        if (find.text('Cargando tus movimientos...').evaluate().isNotEmpty) {
+          break;
+        }
+        await tester.pump(const Duration(milliseconds: 20));
+      }
       expect(find.text('Cargando tus movimientos...'), findsOneWidget);
 
       await tester.pumpAndSettle();

@@ -121,6 +121,7 @@ void main() {
       auth.expireSession();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Inicia sesión'), findsOneWidget);
       expect(find.text(AuthMessages.sessionExpired), findsOneWidget);
@@ -154,6 +155,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Cerrar sesión'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text(AuthMessages.signedOut), findsOneWidget);

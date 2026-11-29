@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
+import 'package:wallet_unsaac/core/router/app_router.dart';
 import 'package:wallet_unsaac/core/theme/app_theme.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
@@ -10,7 +11,7 @@ import 'package:wallet_unsaac/features/auth/data/repositories/in_memory_auth_rep
 import 'package:wallet_unsaac/features/auth/domain/repositories/auth_repository.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
-import 'package:wallet_unsaac/features/auth/presentation/pages/auth_gate.dart';
+import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_state.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
@@ -25,8 +26,8 @@ import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.d
 ///    (Sesión 3: Firebase si está listo; si no, el modo local en memoria).
 /// 2. `MultiBlocProvider` crea los blocs; leen los repositorios con
 ///    `context.read`, por eso van debajo del paso 1.
-/// 3. `BlocBuilder<ThemeCubit, ThemeState>` reconstruye `MaterialApp`, cuyo
-///    `home` es el `AuthGate` (acceso o billetera según la sesión).
+/// 3. `_WalletView` crea el `AppRouter` UNA vez (Sesión 4) y monta
+///    `MaterialApp.router`; el guardián `redirect` decide la pantalla.
 ///
 /// Blocs y cubits registrados:
 /// - `AuthBloc` (Sesión 3): sesión del usuario.
@@ -107,19 +108,101 @@ class WalletApp extends StatelessWidget {
           // Reto 2: privacidad de importes, estado de presentación.
           BlocProvider(create: (_) => PrivacyCubit()),
         ],
-        child: BlocBuilder<ThemeCubit, ThemeState>(
-          builder: (context, themeState) {
-            return MaterialApp(
-              title: 'Wallet UNSAAC',
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.light(themeState.seedColor),
-              darkTheme: AppTheme.dark(themeState.seedColor),
-              themeMode: themeState.mode,
-              home: AuthGate(firebaseStatus: firebaseStatus),
-            );
-          },
-        ),
+        child: _WalletView(firebaseStatus: firebaseStatus),
       ),
     );
+  }
+}
+
+/// Vista con enrutador.
+///
+/// El `AppRouter` se crea en `initState` y no en `build`: cada reconstrucción
+/// (por ejemplo, al cambiar el tema) crearía un enrutador nuevo y perdería la
+/// pila y el estado de las pestañas.
+class _WalletView extends StatefulWidget {
+  const _WalletView({required this.firebaseStatus});
+
+  final FirebaseStatus firebaseStatus;
+
+  @override
+  State<_WalletView> createState() => _WalletViewState();
+}
+
+class _WalletViewState extends State<_WalletView> {
+  final GlobalKey<ScaffoldMessengerState> _messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+  late final AppRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    _router = AppRouter(
+      authBloc: context.read<AuthBloc>(),
+      firebaseStatus: widget.firebaseStatus,
+    );
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  static String? _messageOf(AuthState state) => switch (state) {
+    AuthAuthenticated(:final message) => message,
+    AuthUnauthenticated(:final message) => message,
+    _ => null,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<ThemeCubit, ThemeState>(
+      builder: (context, themeState) {
+        return MaterialApp.router(
+          title: 'Wallet UNSAAC',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(themeState.seedColor),
+          darkTheme: AppTheme.dark(themeState.seedColor),
+          themeMode: themeState.mode,
+          scaffoldMessengerKey: _messengerKey,
+          routerConfig: _router.router,
+          // El guardián solo decide la ruta; los mensajes de autenticación
+          // (errores, cierre, expiración) se muestran aquí, sobre cualquier
+          // pantalla.
+          builder: (context, child) => BlocListener<AuthBloc, AuthState>(
+            listenWhen: (previous, current) {
+              final message = _messageOf(current);
+              return message != null && message != _messageOf(previous);
+            },
+            listener: _showAuthMessage,
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showAuthMessage(BuildContext context, AuthState state) {
+    final message = _messageOf(state);
+    final messenger = _messengerKey.currentState;
+    if (message == null || messenger == null) return;
+    // Sesión 3 · Reto 3: la expiración ofrece volver a entrar y dura más.
+    final expired = state is AuthUnauthenticated && state.isExpired;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: Duration(seconds: expired ? 8 : 4),
+          action: expired
+              ? SnackBarAction(
+                  label: 'Volver a iniciar sesión',
+                  onPressed: () => context.read<AuthBloc>().add(
+                    const AuthReauthenticationRequested(),
+                  ),
+                )
+              : null,
+        ),
+      );
   }
 }

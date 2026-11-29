@@ -1,4 +1,4 @@
-# Wallet UNSAAC — Sesiones 2 y 3: flujo BLoC y autenticación (D1 y avance de D2)
+# Wallet UNSAAC — Sesiones 2 a 4: flujo BLoC, autenticación y navegación protegida (D1 y D2)
 
 Aplicativo de finanzas personales del curso **Desarrollo de Software II
 (IF616BIN)**, Escuela Profesional de Ingeniería Informática y de Sistemas,
@@ -17,7 +17,7 @@ Sesión 5.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 113 pruebas aprobadas (Sesión 2: 75 · Sesión 3: taller +22, retos +16) |
+| `flutter test` | 118 pruebas aprobadas (S2: 75 · S3: +38 · S4: +5 de navegación) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -27,9 +27,97 @@ Sesión 5.
 > responsabilidad; su comportamiento (carga, error, reintento) quedó cubierto
 > por las pruebas nuevas.
 
+## Sesión 4: navegación protegida con GoRouter (cierre de D2)
+
+La navegación imperativa (`Navigator.push` y el `AuthGate`) se reemplazó por
+una **tabla declarativa de rutas** con `go_router ^18.1.3`. Un único guardián
+(`redirect`) decide a qué pantalla puede entrar cada usuario.
+
+### Rutas
+
+| Ruta | Nombre | Pantalla | Acceso |
+|---|---|---|---|
+| `/splash` | `splash` | `SplashPage` (espera mientras se resuelve la sesión) | Pública |
+| `/login` | `login` | `LoginPage` | Pública |
+| `/register` | `register` | `RegisterPage` | Pública |
+| `/home` | `home` | `WalletHomePage` (rama 1 del shell) | Privada |
+| `/profile` | `profile` | `ProfilePage` (rama 2 del shell) | Privada |
+| `/movement/:id` | `movementDetail` | `MovementDetailPage` (parámetro `id`) | Privada |
+| cualquier otra | — | `RouteErrorPage` (`errorBuilder`) | — |
+
+Las rutas viven solo en `lib/core/router/app_routes.dart`; las pantallas
+navegan por **nombre** (`goNamed`, `pushNamed`), nunca con cadenas sueltas.
+
+### Matriz de accesos
+
+| Estado | `/login` | `/register` | `/home` | `/profile` | `/movement/tx-001` | Ruta inválida |
+|---|---|---|---|---|---|---|
+| Sin sesión | Permitido | Permitido | → `/login` | → `/login` | → `/login` | → `/login` |
+| Con sesión | → `/home` | → `/home` | Permitido | Permitido | Permitido | Página de error |
+| Sesión expirada | Permitido (con aviso) | Permitido | → `/login` | → `/login` | → `/login` | → `/login` |
+| Cargando (`AuthLoading`) | Se conserva la ruta actual | | | | | |
+
+`AuthInitial` siempre lleva a `/splash`. No hay bucles: cada estado tiene una
+salida distinta y nunca se redirige a la misma ruta.
+
+### `refreshListenable`
+
+`redirect` solo se evalúa cuando cambia la ruta. Para que también reaccione al
+**estado de sesión**, `GoRouterRefreshStream` convierte `authBloc.stream` en un
+`Listenable`: cada emisión del bloc vuelve a ejecutar el guardián. Así, iniciar
+o cerrar sesión navega sin que ninguna pantalla llame a `context.go`. El
+adaptador cancela su suscripción en `dispose`.
+
+### `go`, `push` y `pop`
+
+| Método | Qué hace | Dónde se usa |
+|---|---|---|
+| `go` / `goNamed` | **Reemplaza** la ubicación (la pila se recalcula). | Guardián, página de error, volver al login. |
+| `push` / `pushNamed` | **Apila** una pantalla encima de la actual. | Login → registro; billetera → detalle. |
+| `pop` | Vuelve a la pantalla anterior de la pila. | Registro y detalle (con `canPop`; si no hay pila, `goNamed`). |
+
+### Decisiones
+
+- El `AppRouter` se crea en `initState` de `_WalletView`, **no en `build`**: si
+  no, cada cambio de tema crearía un enrutador nuevo y perdería la pila.
+- `StatefulShellRoute.indexedStack` conserva el estado de cada pestaña
+  (Billetera y Perfil) con `NavigationBar` y `goBranch`.
+- El shell **no protege** nada: el acceso lo decide `redirect` y los datos los
+  protege el backend.
+- Los mensajes de sesión (errores, «Cerraste sesión.», sesión expirada) se
+  muestran desde la raíz con un `scaffoldMessengerKey`: el guardián solo decide.
+
+### Pruebas de navegación (`test/navigation_test.dart`)
+
+| # | Prueba |
+|---|---|
+| 1 | Sin sesión, una ruta privada redirige al login. |
+| 2 | Con sesión, el login redirige a la billetera. |
+| 3 | El cierre de sesión desde perfil vuelve al login. |
+| 4 | El detalle recibe el identificador por parámetro de ruta. |
+| 5 | Una ruta inexistente muestra la página de error. |
+
+```bash
+flutter test test/navigation_test.dart   # +5: All tests passed!
+```
+
+### Lista de D2
+
+- [x] Registro, acceso y cierre funcionan.
+- [x] Sesión persistente al reiniciar.
+- [x] Rutas protegidas con `redirect`.
+- [x] `refreshListenable` conectado.
+- [x] Shell con navegación inferior.
+- [x] Detalle con parámetro.
+- [x] Página de error.
+- [x] Cinco pruebas de navegación.
+- [x] Suite completa y `flutter analyze` en verde.
+- [x] README, matriz de accesos y sin credenciales.
+
 ## Sesión 3: autenticación con Firebase (avance de D2)
 
-La billetera está protegida: al abrir la app, el **`AuthGate`** muestra el
+La billetera está protegida: al abrir la app, el guardián de rutas (desde la
+Sesión 4; en la Sesión 3 era el `AuthGate`) muestra el
 acceso o la billetera según la sesión. El **`AuthBloc`** gobierna la sesión y
 se prueba sin Firebase.
 
@@ -63,13 +151,13 @@ lib/features/auth/
 ├── data/        # firebase_auth_error_mapper, FirebaseAuthRepository, InMemoryAuthRepository
 └── presentation/
     ├── blocs/auth/   # auth_event, auth_state, auth_bloc
-    ├── pages/        # auth_gate, login_page, register_page
+    ├── pages/        # splash_page, login_page, register_page
     ├── utils/        # auth_validators
     └── widgets/      # auth_form_field, auth_scaffold
 ```
 
 - `AuthStarted` conecta `authStateChanges()` con `emit.forEach`: la sesión persistida se refleja sola.
-- El `AuthGate` usa `buildWhen` para **ignorar `AuthLoading`**: el formulario no se desmonta mientras se envía.
+- El guardián (antes el `AuthGate`) **ignora `AuthLoading`**: el formulario no se desmonta mientras se envía.
 - Si falla el cierre de sesión, el bloc **conserva al usuario** y muestra el error (no miente mostrando el login).
 - La contraseña viaja en el evento hasta el bloc; **nunca** se guarda en un estado ni en disco.
 
@@ -123,7 +211,7 @@ flutter run --dart-define=SIMULAR_EXPIRACION=true   # estudiante@unsaac.edu.pe /
 
 - [x] Registro, acceso y cierre funcionan con Firebase real o modo local.
 - [x] La sesión persiste al reiniciar la app (con Firebase).
-- [x] `AuthGate` muestra el acceso o la billetera según el estado.
+- [x] El acceso o la billetera se muestran según el estado de sesión.
 - [x] Los errores tienen mensajes comprensibles y estables.
 - [x] Pruebas del bloc y de widget.
 - [x] `flutter analyze` y `flutter test` en verde.
@@ -324,6 +412,7 @@ flutter test                                 # todas las pruebas
 - `reto-1` … `reto-4`: un reto por rama, integrado con un commit descriptivo.
 - `sesion-03`: autenticación (avance de D2); `reto-1-s3` … `reto-3-s3`.
 - Etiqueta `sesion-03-d2-avance`.
+- `sesion-04`: navegación con GoRouter (cierre de D2). Etiqueta `sesion-04-d2`.
 - Etiquetas: `sesion-01-retos` (Sesión 1) y `sesion-02-d1` (D1).
 
 ## Uso de IA

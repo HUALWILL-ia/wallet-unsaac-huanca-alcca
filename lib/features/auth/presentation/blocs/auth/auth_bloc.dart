@@ -148,7 +148,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
   }
 
-  /// Reto 3: quita el aviso de expiración; el `AuthGate` ya muestra el login.
+  /// Reto 3: quita el aviso de expiración; el guardián ya muestra el login.
   void _onReauthenticationRequested(
     AuthReauthenticationRequested event,
     Emitter<AuthState> emit,

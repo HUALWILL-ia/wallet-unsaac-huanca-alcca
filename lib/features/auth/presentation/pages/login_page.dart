@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:wallet_unsaac/core/config/demo_credentials.dart';
+import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_state.dart';
-import 'package:wallet_unsaac/features/auth/presentation/pages/register_page.dart';
 import 'package:wallet_unsaac/features/auth/presentation/utils/auth_validators.dart';
 import 'package:wallet_unsaac/features/auth/presentation/widgets/auth_form_field.dart';
 import 'package:wallet_unsaac/features/auth/presentation/widgets/auth_scaffold.dart';
@@ -45,8 +46,8 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   /// Reto 1: pide el correo (reutiliza el que ya se escribió) y envía
-  /// [AuthPasswordResetRequested]. El resultado llega como SnackBar desde
-  /// el `AuthGate`.
+  /// [AuthPasswordResetRequested]. El resultado llega como SnackBar desde la
+  /// raíz de la app (Sesión 4).
   Future<void> _openPasswordReset() async {
     final email = await showDialog<String>(
       context: context,
@@ -56,10 +57,9 @@ class _LoginPageState extends State<LoginPage> {
     context.read<AuthBloc>().add(AuthPasswordResetRequested(email: email));
   }
 
+  /// Sesión 4: el registro se apila con su ruta nombrada.
   Future<void> _openRegister() async {
-    await Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => const RegisterPage()));
+    await context.pushNamed(AppRoutes.registerName);
   }
 
   @override
