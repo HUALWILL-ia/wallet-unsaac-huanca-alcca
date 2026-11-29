@@ -44,6 +44,11 @@ abstract final class AuthMessages {
 
   /// Reto 1: mismo texto exista o no la cuenta, para no revelar qué correos
   /// están registrados.
+  /// Reto 3: mensajes de sesión.
+  static const String signedOut = 'Cerraste sesión.';
+  static const String sessionExpired =
+      'Tu sesión expiró. Vuelve a iniciar sesión para continuar.';
+
   /// Reto 2.
   static const String emptyDisplayName = 'El nombre no puede estar vacío.';
   static const String displayNameUpdated = 'Nombre actualizado.';

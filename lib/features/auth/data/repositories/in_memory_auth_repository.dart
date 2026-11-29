@@ -14,6 +14,7 @@ class InMemoryAuthRepository implements AuthRepository {
   InMemoryAuthRepository({
     this.latency = const Duration(milliseconds: 250),
     bool startSignedIn = false,
+    this.expireAfter,
   }) {
     const demo = AuthUser(
       uid: 'local-demo',
@@ -27,6 +28,11 @@ class InMemoryAuthRepository implements AuthRepository {
   }
 
   final Duration latency;
+
+  /// Reto 3 (demostración): si se indica, la sesión expira sola este tiempo
+  /// después de iniciar sesión o registrarse.
+  final Duration? expireAfter;
+  Timer? _expiryTimer;
   final Map<String, AuthUser> _users = <String, AuthUser>{};
   final Map<String, String> _passwords = <String, String>{};
   final StreamController<AuthUser?> _changes =
@@ -59,6 +65,7 @@ class InMemoryAuthRepository implements AuthRepository {
     }
     _currentUser = user;
     _changes.add(user);
+    _scheduleExpiry();
     return user;
   }
 
@@ -86,6 +93,7 @@ class InMemoryAuthRepository implements AuthRepository {
     _passwords[key] = password;
     _currentUser = user;
     _changes.add(user);
+    _scheduleExpiry();
     return user;
   }
 
@@ -115,6 +123,22 @@ class InMemoryAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async {
     await _simulateNetwork();
+    _expiryTimer?.cancel();
+    _currentUser = null;
+    _changes.add(null);
+  }
+
+  void _scheduleExpiry() {
+    final after = expireAfter;
+    if (after == null) return;
+    _expiryTimer?.cancel();
+    _expiryTimer = Timer(after, expireSession);
+  }
+
+  /// Reto 3 (solo demostración y pruebas): simula que el servidor invalidó
+  /// la sesión. El stream emite `null` sin que el usuario pidiera cerrar.
+  void expireSession() {
+    _expiryTimer?.cancel();
     _currentUser = null;
     _changes.add(null);
   }

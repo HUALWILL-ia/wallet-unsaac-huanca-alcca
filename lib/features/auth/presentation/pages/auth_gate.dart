@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
+import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_state.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/login_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
@@ -33,9 +34,25 @@ class AuthGate extends StatelessWidget {
       listener: (context, state) {
         final message = _messageOf(state);
         if (message == null) return;
+        // Reto 3: la expiración ofrece volver a entrar y dura más; un
+        // cierre voluntario solo confirma la acción.
+        final expired = state is AuthUnauthenticated && state.isExpired;
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(message)));
+          ..showSnackBar(
+            SnackBar(
+              content: Text(message),
+              duration: Duration(seconds: expired ? 8 : 4),
+              action: expired
+                  ? SnackBarAction(
+                      label: 'Volver a iniciar sesión',
+                      onPressed: () => context.read<AuthBloc>().add(
+                        const AuthReauthenticationRequested(),
+                      ),
+                    )
+                  : null,
+            ),
+          );
       },
       child: BlocBuilder<AuthBloc, AuthState>(
         buildWhen: (previous, current) => current is! AuthLoading,

@@ -17,9 +17,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthLogoutRequested>(_onLogout);
     on<AuthPasswordResetRequested>(_onPasswordReset);
     on<AuthDisplayNameChanged>(_onDisplayNameChanged);
+    on<AuthReauthenticationRequested>(_onReauthenticationRequested);
   }
 
   final AuthRepository _repository;
+
+  /// Reto 3: se activa justo antes de pedir `signOut`. Si el stream de
+  /// sesión emite `null` sin esta marca, nadie pidió cerrar: la sesión
+  /// expiró (token revocado, cuenta deshabilitada, contraseña cambiada).
+  bool _logoutInProgress = false;
 
   /// Conecta `authStateChanges` con `emit.forEach`: el manejador queda vivo
   /// mientras el bloc exista y cada cambio de sesión se refleja en el estado.
@@ -92,11 +98,17 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     if (state is AuthLoading) return;
     final previous = state;
+    _logoutInProgress = true;
     emit(const AuthLoading());
     try {
       await _repository.signOut();
       if (emit.isDone) return;
-      emit(const AuthUnauthenticated());
+      emit(
+        const AuthUnauthenticated(
+          message: AuthMessages.signedOut,
+          reason: SignOutReason.userRequested,
+        ),
+      );
     } on AuthException catch (error) {
       _restoreAfterLogoutFailure(emit, previous, error.message);
     } on Exception {
@@ -134,6 +146,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       if (emit.isDone) return;
       emit(const AuthUnauthenticated(message: AuthMessages.unknown));
     }
+  }
+
+  /// Reto 3: quita el aviso de expiración; el `AuthGate` ya muestra el login.
+  void _onReauthenticationRequested(
+    AuthReauthenticationRequested event,
+    Emitter<AuthState> emit,
+  ) {
+    if (state is AuthUnauthenticated) emit(const AuthUnauthenticated());
   }
 
   /// Reto 2: no emite `AuthLoading` para no desmontar la billetera. Emite
@@ -174,10 +194,38 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
   }
 
+  /// Traduce cada valor del stream de sesión a un estado.
+  ///
+  /// Reto 3: si llega `null` estando autenticado y nadie pidió cerrar, es
+  /// una expiración. Si fue un cierre voluntario, se conserva el estado que
+  /// ya emitió `_onLogout` (con su mensaje «Cerraste sesión.»).
   AuthState _stateForUser(AuthUser? user) {
-    return user == null
-        ? const AuthUnauthenticated()
-        : AuthAuthenticated(user);
+    if (user != null) {
+      _logoutInProgress = false;
+      final current = state;
+      // Mismo usuario: se conserva el estado (y su nombre actualizado).
+      if (current is AuthAuthenticated && current.user.uid == user.uid) {
+        return current;
+      }
+      return AuthAuthenticated(user);
+    }
+    if (_logoutInProgress) {
+      _logoutInProgress = false;
+      final current = state;
+      return current is AuthUnauthenticated
+          ? current
+          : const AuthUnauthenticated(
+              message: AuthMessages.signedOut,
+              reason: SignOutReason.userRequested,
+            );
+    }
+    if (state is AuthAuthenticated) {
+      return const AuthUnauthenticated(
+        message: AuthMessages.sessionExpired,
+        reason: SignOutReason.expired,
+      );
+    }
+    return const AuthUnauthenticated();
   }
 
   void _restoreAfterLogoutFailure(
@@ -185,6 +233,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthState previous,
     String message,
   ) {
+    _logoutInProgress = false;
     if (emit.isDone) return;
     if (previous is AuthAuthenticated) {
       emit(AuthAuthenticated(previous.user, message: message));

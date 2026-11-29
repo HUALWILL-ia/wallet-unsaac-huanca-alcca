@@ -57,6 +57,12 @@ final class AuthDisplayNameChanged extends AuthEvent {
   List<Object?> get props => [name];
 }
 
+/// Reto 3: el usuario pulsó «Volver a iniciar sesión» tras una expiración.
+/// Limpia el aviso y deja el formulario de acceso listo.
+final class AuthReauthenticationRequested extends AuthEvent {
+  const AuthReauthenticationRequested();
+}
+
 /// Pide cerrar la sesión actual.
 final class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();

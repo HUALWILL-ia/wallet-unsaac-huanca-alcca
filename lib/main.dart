@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:wallet_unsaac/app.dart';
 import 'package:wallet_unsaac/core/config/firebase_bootstrap.dart';
 import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
+import 'package:wallet_unsaac/features/auth/data/repositories/in_memory_auth_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/flaky_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 
@@ -9,6 +10,11 @@ import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet
 /// - `--dart-define=SIMULAR_ERROR=carga`: la primera carga falla (latencia 3 s).
 /// - `--dart-define=SIMULAR_ERROR=alta`: el primer alta, baja o limpieza falla.
 const String _simulateError = String.fromEnvironment('SIMULAR_ERROR');
+
+/// Sesión 3 · Reto 3: `--dart-define=SIMULAR_EXPIRACION=true` usa el modo
+/// local y expira la sesión 15 s después de entrar, para ver el aviso.
+/// Cuenta: estudiante@unsaac.edu.pe / wallet123.
+const bool _simulateExpiry = bool.fromEnvironment('SIMULAR_EXPIRACION');
 
 /// Punto de entrada de Wallet UNSAAC.
 ///
@@ -42,6 +48,9 @@ Future<void> main() async {
       themePreferences: themePreferences,
       initialThemeMode: initialThemeMode,
       walletRepository: walletRepository,
+      authRepository: _simulateExpiry
+          ? InMemoryAuthRepository(expireAfter: const Duration(seconds: 15))
+          : null,
     ),
   );
 }

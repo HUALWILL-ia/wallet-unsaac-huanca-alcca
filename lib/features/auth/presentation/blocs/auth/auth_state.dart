@@ -32,12 +32,24 @@ final class AuthAuthenticated extends AuthState {
   List<Object?> get props => [user, message];
 }
 
+/// Reto 3: por qué no hay sesión. Permite que la interfaz distinga un
+/// cierre voluntario de una expiración.
+enum SignOutReason { none, userRequested, expired }
+
 /// No hay sesión activa; [message] explica el último fallo, si existe.
 final class AuthUnauthenticated extends AuthState {
-  const AuthUnauthenticated({this.message});
+  const AuthUnauthenticated({
+    this.message,
+    this.reason = SignOutReason.none,
+  });
 
   final String? message;
 
+  /// Reto 3: `expired` muestra la acción «Volver a iniciar sesión».
+  final SignOutReason reason;
+
+  bool get isExpired => reason == SignOutReason.expired;
+
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, reason];
 }

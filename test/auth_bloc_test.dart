@@ -115,7 +115,14 @@ void main() {
       build: () => AuthBloc(repository: FakeAuthRepository(user: _user)),
       seed: () => const AuthAuthenticated(_user),
       act: (bloc) => bloc.add(const AuthLogoutRequested()),
-      expect: () => [const AuthLoading(), const AuthUnauthenticated()],
+      // Desde el Reto 3 el cierre voluntario lleva su motivo y mensaje.
+      expect: () => [
+        const AuthLoading(),
+        const AuthUnauthenticated(
+          message: AuthMessages.signedOut,
+          reason: SignOutReason.userRequested,
+        ),
+      ],
     );
 
     blocTest<AuthBloc, AuthState>(
