@@ -23,6 +23,7 @@ class FakeAuthRepository implements AuthRepository {
   AuthException? registerError;
   AuthException? signOutError;
   AuthException? resetError;
+  AuthException? updateNameError;
   int signOutCalls = 0;
   final List<String> resetEmails = <String>[];
 
@@ -57,6 +58,14 @@ class FakeAuthRepository implements AuthRepository {
     resetEmails.add(email);
     final error = resetError;
     if (error != null) throw error;
+  }
+
+  @override
+  Future<AuthUser> updateDisplayName(String name) async {
+    final error = updateNameError;
+    if (error != null) throw error;
+    final current = user ?? _unexpected('updateDisplayName');
+    return current.copyWith(displayName: name);
   }
 
   @override

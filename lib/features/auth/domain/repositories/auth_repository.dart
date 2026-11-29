@@ -21,6 +21,10 @@ abstract interface class AuthRepository {
   /// Reto 1: envía el correo para restablecer la contraseña.
   Future<void> sendPasswordResetEmail(String email);
 
+  /// Reto 2: cambia el nombre para mostrar y devuelve el usuario
+  /// actualizado (mismo `uid`).
+  Future<AuthUser> updateDisplayName(String name);
+
   /// Cierra la sesión actual.
   Future<void> signOut();
 }

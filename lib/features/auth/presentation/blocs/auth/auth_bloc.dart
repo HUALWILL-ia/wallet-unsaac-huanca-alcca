@@ -16,6 +16,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthRegisterRequested>(_onRegister);
     on<AuthLogoutRequested>(_onLogout);
     on<AuthPasswordResetRequested>(_onPasswordReset);
+    on<AuthDisplayNameChanged>(_onDisplayNameChanged);
   }
 
   final AuthRepository _repository;
@@ -132,6 +133,44 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     } on Exception {
       if (emit.isDone) return;
       emit(const AuthUnauthenticated(message: AuthMessages.unknown));
+    }
+  }
+
+  /// Reto 2: no emite `AuthLoading` para no desmontar la billetera. Emite
+  /// un `AuthAuthenticated` NUEVO con el usuario actualizado: como el estado
+  /// se compara por valor, la interfaz se redibuja con el nombre nuevo.
+  ///
+  /// Nombre vacío: no se llama al repositorio y se conserva el usuario con un
+  /// mensaje. Firebase aceptaría un nombre vacío (lo borraría), pero la app
+  /// lo rechaza para que la billetera siempre tenga a quién saludar.
+  Future<void> _onDisplayNameChanged(
+    AuthDisplayNameChanged event,
+    Emitter<AuthState> emit,
+  ) async {
+    final current = state;
+    if (current is! AuthAuthenticated) return;
+    final name = event.name.trim();
+    if (name.isEmpty) {
+      emit(
+        AuthAuthenticated(
+          current.user,
+          message: AuthMessages.emptyDisplayName,
+        ),
+      );
+      return;
+    }
+    try {
+      final updated = await _repository.updateDisplayName(name);
+      if (emit.isDone) return;
+      emit(
+        AuthAuthenticated(updated, message: AuthMessages.displayNameUpdated),
+      );
+    } on AuthException catch (error) {
+      if (emit.isDone) return;
+      emit(AuthAuthenticated(current.user, message: error.message));
+    } on Exception {
+      if (emit.isDone) return;
+      emit(AuthAuthenticated(current.user, message: AuthMessages.unknown));
     }
   }
 
