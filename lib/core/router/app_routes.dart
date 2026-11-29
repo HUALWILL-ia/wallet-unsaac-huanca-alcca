@@ -10,6 +10,10 @@ abstract final class AppRoutes {
   static const String profile = '/profile';
   static const String movementDetail = '/movement/:id';
 
+  /// Reto 1: parámetro de consulta con la ruta a la que se quería ir antes
+  /// de pedir el acceso (`/login?from=/movement/tx-001`).
+  static const String fromParam = 'from';
+
   static const String splashName = 'splash';
   static const String loginName = 'login';
   static const String registerName = 'register';

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:wallet_unsaac/core/router/go_router_refresh_stream.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/router/app_routes.dart';
+import 'package:wallet_unsaac/core/router/go_router_refresh_stream.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_state.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/login_page.dart';
@@ -57,14 +57,44 @@ class AppRouter {
     if (authState is AuthLoading) return null;
 
     if (authState is AuthAuthenticated) {
-      return (isSplash || isAuthPage) ? AppRoutes.home : null;
+      if (!isSplash && !isAuthPage) return null;
+      // Reto 1: tras entrar, vuelve a la ruta del enlace profundo.
+      return _safeFrom(state.uri.queryParameters[AppRoutes.fromParam]) ??
+          AppRoutes.home;
     }
 
     if (authState is AuthUnauthenticated) {
-      return isAuthPage ? null : AppRoutes.login;
+      if (isAuthPage) return null;
+      // Reto 1: recuerda la ruta privada pedida para volver a ella después.
+      // No se recuerda tras un cierre voluntario: quien entre después (quizá
+      // otra persona) empieza en la billetera, no en el perfil anterior.
+      final wanted = state.uri.toString();
+      final keep =
+          !isSplash &&
+          authState.reason != SignOutReason.userRequested &&
+          _safeFrom(wanted) != null;
+      return keep
+          ? Uri(
+              path: AppRoutes.login,
+              queryParameters: {AppRoutes.fromParam: wanted},
+            ).toString()
+          : AppRoutes.login;
     }
 
     return null;
+  }
+
+  /// Reto 1: solo se acepta una ruta interna (empieza con una sola `/`) y
+  /// que no sea de acceso. Evita redirecciones abiertas a otros sitios y
+  /// bucles entre login y registro.
+  static String? _safeFrom(String? from) {
+    if (from == null || !from.startsWith('/') || from.startsWith('//')) {
+      return null;
+    }
+    final path = Uri.tryParse(from)?.path;
+    const blocked = {AppRoutes.login, AppRoutes.register, AppRoutes.splash};
+    if (path == null || blocked.contains(path)) return null;
+    return from;
   }
 
   List<RouteBase> _routes() {

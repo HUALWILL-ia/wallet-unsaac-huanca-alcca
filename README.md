@@ -87,6 +87,24 @@ adaptador cancela su suscripción en `dispose`.
 - Los mensajes de sesión (errores, «Cerraste sesión.», sesión expirada) se
   muestran desde la raíz con un `scaffoldMessengerKey`: el guardián solo decide.
 
+### Reto 1: enlace profundo `wallet://unsaac/<ruta>`
+
+- `AndroidManifest.xml` declara un `intent-filter` con `scheme="wallet"` y
+  `host="unsaac"`, y `flutter_deeplinking_enabled`. Flutter entrega la ruta a
+  GoRouter, que la pasa **por el guardián**: el enlace no salta la protección.
+- Sin sesión, el guardián guarda la ruta pedida en `/login?from=…`. Al iniciar
+  sesión, vuelve a ella. `_safeFrom` solo acepta rutas internas (una `/`, no
+  `//sitio.com`) y nunca login, registro o splash: evita redirecciones abiertas
+  y bucles.
+- Probarlo en el emulador (con la app instalada):
+
+  ```bash
+  adb shell am start -a android.intent.action.VIEW -d "wallet://unsaac/movement/tx-001" pe.edu.unsaac.wallet_unsaac
+  ```
+
+  Con sesión abre el detalle; sin sesión, el login, y después de entrar, el detalle.
+- Pruebas: `test/s4_reto1_enlace_test.dart` (3).
+
 ### Pruebas de navegación (`test/navigation_test.dart`)
 
 | # | Prueba |
