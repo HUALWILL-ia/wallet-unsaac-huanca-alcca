@@ -18,6 +18,9 @@ abstract interface class AuthRepository {
   /// Registra una cuenta nueva con correo y contraseña.
   Future<AuthUser> register({required String email, required String password});
 
+  /// Reto 1: envía el correo para restablecer la contraseña.
+  Future<void> sendPasswordResetEmail(String email);
+
   /// Cierra la sesión actual.
   Future<void> signOut();
 }

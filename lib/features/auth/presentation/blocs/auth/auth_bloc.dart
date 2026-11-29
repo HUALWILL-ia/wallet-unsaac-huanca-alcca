@@ -15,6 +15,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthLoginRequested>(_onLogin);
     on<AuthRegisterRequested>(_onRegister);
     on<AuthLogoutRequested>(_onLogout);
+    on<AuthPasswordResetRequested>(_onPasswordReset);
   }
 
   final AuthRepository _repository;
@@ -99,6 +100,38 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       _restoreAfterLogoutFailure(emit, previous, error.message);
     } on Exception {
       _restoreAfterLogoutFailure(emit, previous, AuthMessages.unknown);
+    }
+  }
+
+  /// Reto 1: el mensaje de éxito es genérico. Si Firebase responde que el
+  /// correo no existe (`user-not-found` → invalidCredentials), se muestra el
+  /// MISMO mensaje: así nadie puede averiguar qué cuentas existen. Solo los
+  /// errores que el usuario puede corregir (red, formato, demasiados
+  /// intentos) se informan como error.
+  Future<void> _onPasswordReset(
+    AuthPasswordResetRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    if (state is AuthLoading) return;
+    emit(const AuthLoading());
+    try {
+      await _repository.sendPasswordResetEmail(event.email);
+      if (emit.isDone) return;
+      emit(const AuthUnauthenticated(message: AuthMessages.passwordResetSent));
+    } on AuthException catch (error) {
+      if (emit.isDone) return;
+      final hidesAccount =
+          error.reason == AuthFailureReason.invalidCredentials;
+      emit(
+        AuthUnauthenticated(
+          message: hidesAccount
+              ? AuthMessages.passwordResetSent
+              : error.message,
+        ),
+      );
+    } on Exception {
+      if (emit.isDone) return;
+      emit(const AuthUnauthenticated(message: AuthMessages.unknown));
     }
   }
 

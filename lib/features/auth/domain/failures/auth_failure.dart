@@ -42,6 +42,12 @@ abstract final class AuthMessages {
       'No se pudo conectar. Revisa tu conexión a Internet.';
   static const String unknown = 'Ocurrió un error inesperado. Inténtalo de nuevo.';
 
+  /// Reto 1: mismo texto exista o no la cuenta, para no revelar qué correos
+  /// están registrados.
+  static const String passwordResetSent =
+      'Si el correo está registrado, te enviaremos un enlace para '
+      'restablecer tu contraseña.';
+
   static String forReason(AuthFailureReason reason) => switch (reason) {
     AuthFailureReason.invalidEmail => invalidEmail,
     AuthFailureReason.invalidCredentials => invalidCredentials,

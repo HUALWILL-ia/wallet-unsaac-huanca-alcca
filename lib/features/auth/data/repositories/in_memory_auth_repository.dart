@@ -89,6 +89,13 @@ class InMemoryAuthRepository implements AuthRepository {
     return user;
   }
 
+  /// Reto 1: en modo local no se envía ningún correo; solo se simula la
+  /// latencia. Responde igual exista o no la cuenta.
+  @override
+  Future<void> sendPasswordResetEmail(String email) async {
+    await _simulateNetwork();
+  }
+
   @override
   Future<void> signOut() async {
     await _simulateNetwork();

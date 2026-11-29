@@ -37,6 +37,16 @@ final class AuthRegisterRequested extends AuthEvent {
   List<Object?> get props => [email, password];
 }
 
+/// Reto 1: pide enviar el correo de recuperación de contraseña.
+final class AuthPasswordResetRequested extends AuthEvent {
+  const AuthPasswordResetRequested({required this.email});
+
+  final String email;
+
+  @override
+  List<Object?> get props => [email];
+}
+
 /// Pide cerrar la sesión actual.
 final class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();

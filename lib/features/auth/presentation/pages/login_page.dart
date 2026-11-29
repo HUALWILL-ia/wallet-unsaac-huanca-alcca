@@ -44,6 +44,18 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  /// Reto 1: pide el correo (reutiliza el que ya se escribió) y envía
+  /// [AuthPasswordResetRequested]. El resultado llega como SnackBar desde
+  /// el `AuthGate`.
+  Future<void> _openPasswordReset() async {
+    final email = await showDialog<String>(
+      context: context,
+      builder: (_) => _PasswordResetDialog(initialEmail: _email.text.trim()),
+    );
+    if (email == null || !mounted) return;
+    context.read<AuthBloc>().add(AuthPasswordResetRequested(email: email));
+  }
+
   Future<void> _openRegister() async {
     await Navigator.of(
       context,
@@ -110,6 +122,14 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
             ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const Key('login_forgot'),
+                onPressed: _openPasswordReset,
+                child: const Text('¿Olvidaste tu contraseña?'),
+              ),
+            ),
             if (widget.showDemoHint) ...[
               const SizedBox(height: 16),
               _DemoHint(scheme: scheme),
@@ -142,6 +162,73 @@ class _LoginPageState extends State<LoginPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Reto 1: diálogo que pide el correo para recuperar la contraseña.
+class _PasswordResetDialog extends StatefulWidget {
+  const _PasswordResetDialog({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_PasswordResetDialog> createState() => _PasswordResetDialogState();
+}
+
+class _PasswordResetDialogState extends State<_PasswordResetDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _email = TextEditingController(
+    text: widget.initialEmail,
+  );
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    Navigator.pop(context, _email.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Recuperar contraseña'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Te enviaremos un enlace para crear una nueva.'),
+            const SizedBox(height: 16),
+            AuthFormField(
+              fieldKey: const Key('reset_email'),
+              controller: _email,
+              label: 'Correo electrónico',
+              icon: Icons.mail_outline_rounded,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.send,
+              validator: AuthValidators.email,
+              onFieldSubmitted: (_) => _send(),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('reset_submit'),
+          onPressed: _send,
+          child: const Text('Enviar enlace'),
+        ),
+      ],
     );
   }
 }
