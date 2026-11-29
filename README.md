@@ -17,7 +17,7 @@ Sesión 5.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 97 pruebas aprobadas (Sesión 2: 75 · Sesión 3: +22) |
+| `flutter test` | 113 pruebas aprobadas (Sesión 2: 75 · Sesión 3: taller +22, retos +16) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -98,6 +98,26 @@ lib/features/auth/
 
 Las pruebas de la billetera (Sesiones 1 y 2) arrancan autenticadas con
 `helpers/signed_in_auth.dart`.
+
+### Retos de la Sesión 3
+
+| Reto | Rama | Qué se implementó | Decisión documentada |
+|---|---|---|---|
+| 1. Recuperar contraseña | `reto-1-s3` | `sendPasswordResetEmail` en el contrato y ambos repositorios; evento `AuthPasswordResetRequested`; enlace «¿Olvidaste tu contraseña?» con diálogo. | El mensaje es **genérico** («Si el correo está registrado…») y es el mismo cuando Firebase responde que el correo no existe: no revela qué cuentas están registradas. Solo red, formato o exceso de intentos se informan como error. |
+| 2. Perfil con nombre | `reto-2-s3` | `AuthUser.visibleName`, `initial` y `copyWith` (sin `uid` ni `email`); `updateDisplayName` + `reload`; evento `AuthDisplayNameChanged`; saludo y avatar con `BlocSelector`. | No se emite `AuthLoading` al cambiar el nombre (la billetera no se desmonta). Un nombre vacío se rechaza en el bloc sin llamar al repositorio. El stream conserva el estado si llega el mismo `uid`, para no perder el nombre actualizado. |
+| 3. Mensajes de sesión | `reto-3-s3` | `SignOutReason { none, userRequested, expired }` en `AuthUnauthenticated`; bandera `_logoutInProgress`; SnackBar con «Volver a iniciar sesión» (`AuthReauthenticationRequested`). | Si `authStateChanges` emite `null` sin que el usuario lo pidiera, la sesión expiró (token revocado, cuenta deshabilitada). La bandera distingue ambos casos sin depender del orden en que llegan el stream y el `signOut`. |
+
+Demostración de la expiración (modo local, 15 s después de entrar):
+
+```bash
+flutter run --dart-define=SIMULAR_EXPIRACION=true   # estudiante@unsaac.edu.pe / wallet123
+```
+
+| Archivo de prueba | Pruebas |
+|---|---|
+| `s3_reto1_recuperacion_test.dart` | 4 |
+| `s3_reto2_perfil_test.dart` | 6 |
+| `s3_reto3_expiracion_test.dart` | 6 |
 
 ### Lista de verificación de D2 parcial
 
@@ -302,7 +322,8 @@ flutter test                                 # todas las pruebas
 
 - `main`: versión entregada. `sesion-02`: taller de la sesión.
 - `reto-1` … `reto-4`: un reto por rama, integrado con un commit descriptivo.
-- `sesion-03`: autenticación (avance de D2).
+- `sesion-03`: autenticación (avance de D2); `reto-1-s3` … `reto-3-s3`.
+- Etiqueta `sesion-03-d2-avance`.
 - Etiquetas: `sesion-01-retos` (Sesión 1) y `sesion-02-d1` (D1).
 
 ## Uso de IA
