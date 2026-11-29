@@ -105,6 +105,27 @@ adaptador cancela su suscripción en `dispose`.
   Con sesión abre el detalle; sin sesión, el login, y después de entrar, el detalle.
 - Pruebas: `test/s4_reto1_enlace_test.dart` (3).
 
+### Reto 2: sesión expirada en `/profile`
+
+- Cuando `authStateChanges` emite `null` sin que el usuario lo pidiera, el
+  `AuthBloc` emite `AuthUnauthenticated(reason: expired)`. `refreshListenable`
+  reevalúa el guardián y lleva a `/login?from=/profile`; al volver a entrar,
+  el usuario regresa al perfil.
+- Los mensajes son distintos: **«Cerraste sesión.»** (sin acción) frente a
+  **«Tu sesión expiró…»** con **Volver a iniciar sesión**. Tras un cierre
+  voluntario no se recuerda la ruta anterior.
+- **¿Por qué el token no se guarda en la app?** Firebase Auth gestiona el ID
+  token (vida corta, ~1 h) y el token de actualización en el almacenamiento
+  seguro de su SDK, y los renueva solo. Si la app copiara el token en
+  `shared_preferences` o en un estado, quedaría en texto plano, podría
+  sobrevivir a un cierre de sesión o a una revocación en el servidor, y
+  cualquiera con acceso al dispositivo o a un respaldo podría reutilizarlo.
+  La app solo escucha `authStateChanges`; la autorización real la decide el
+  backend al validar el token en cada petición (OWASP).
+- Demostración en el emulador: `flutter run --dart-define=SIMULAR_EXPIRACION=true`,
+  entrar con `estudiante@unsaac.edu.pe` / `wallet123`, ir a **Perfil** y esperar 15 s.
+- Pruebas: `test/s4_reto2_sesion_expirada_test.dart` (3).
+
 ### Pruebas de navegación (`test/navigation_test.dart`)
 
 | # | Prueba |
