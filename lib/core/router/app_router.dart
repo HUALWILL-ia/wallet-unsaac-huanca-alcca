@@ -10,6 +10,7 @@ import 'package:wallet_unsaac/features/auth/presentation/pages/register_page.dar
 import 'package:wallet_unsaac/features/auth/presentation/pages/splash_page.dart';
 import 'package:wallet_unsaac/features/navigation/presentation/pages/profile_page.dart';
 import 'package:wallet_unsaac/features/navigation/presentation/pages/route_error_page.dart';
+import 'package:wallet_unsaac/features/navigation/presentation/pages/settings_page.dart';
 import 'package:wallet_unsaac/features/navigation/presentation/widgets/shell_scaffold.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/movement_detail_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
@@ -141,6 +142,25 @@ class AppRouter {
                 path: AppRoutes.profile,
                 name: AppRoutes.profileName,
                 builder: (context, state) => const ProfilePage(),
+              ),
+            ],
+          ),
+          // Reto 3: tercera rama con una subruta /settings/:section.
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.settings,
+                name: AppRoutes.settingsName,
+                builder: (context, state) => const SettingsPage(),
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.settingsSection,
+                    name: AppRoutes.settingsSectionName,
+                    builder: (context, state) => SettingsSectionPage(
+                      section: state.pathParameters['section'] ?? '',
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

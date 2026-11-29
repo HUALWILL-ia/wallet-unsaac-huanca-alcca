@@ -17,7 +17,7 @@ Sesión 5.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 118 pruebas aprobadas (S2: 75 · S3: +38 · S4: +5 de navegación) |
+| `flutter test` | 126 pruebas aprobadas (S2: 75 · S3: +38 · S4: +5 de navegación y +8 de retos) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -42,6 +42,8 @@ una **tabla declarativa de rutas** con `go_router ^18.1.3`. Un único guardián
 | `/register` | `register` | `RegisterPage` | Pública |
 | `/home` | `home` | `WalletHomePage` (rama 1 del shell) | Privada |
 | `/profile` | `profile` | `ProfilePage` (rama 2 del shell) | Privada |
+| `/settings` | `settings` | `SettingsPage` (rama 3 del shell, Reto 3) | Privada |
+| `/settings/:section` | `settingsSection` | `SettingsSectionPage` (`tema`, `privacidad`, `acerca`) | Privada |
 | `/movement/:id` | `movementDetail` | `MovementDetailPage` (parámetro `id`) | Privada |
 | cualquier otra | — | `RouteErrorPage` (`errorBuilder`) | — |
 
@@ -125,6 +127,18 @@ adaptador cancela su suscripción en `dispose`.
 - Demostración en el emulador: `flutter run --dart-define=SIMULAR_EXPIRACION=true`,
   entrar con `estudiante@unsaac.edu.pe` / `wallet123`, ir a **Perfil** y esperar 15 s.
 - Pruebas: `test/s4_reto2_sesion_expirada_test.dart` (3).
+
+### Reto 3: ruta de ajustes con parámetro
+
+- Tercera rama del shell (**Ajustes**) con la subruta `/settings/:section`.
+  `SettingsPage` navega con `goNamed('settingsSection', pathParameters: …)`.
+- El parámetro llega como texto libre (cualquiera puede escribir la URL), así
+  que se valida con `SettingsSection.tryParse`: `tema`, `privacidad` o
+  `acerca`. Un valor inválido muestra «Sección no válida» con salida, sin fallar.
+- `StatefulShellRoute.indexedStack` mantiene el estado de las **tres** ramas:
+  si se sale de `/settings/privacidad` a la billetera y se vuelve, se regresa a
+  la misma subruta.
+- Pruebas: `test/s4_reto3_ajustes_test.dart` (2: navegación y parámetro inválido).
 
 ### Pruebas de navegación (`test/navigation_test.dart`)
 
