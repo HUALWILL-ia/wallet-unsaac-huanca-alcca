@@ -44,6 +44,10 @@ abstract final class AuthMessages {
 
   /// Reto 1: mismo texto exista o no la cuenta, para no revelar qué correos
   /// están registrados.
+  /// Reto 2.
+  static const String emptyDisplayName = 'El nombre no puede estar vacío.';
+  static const String displayNameUpdated = 'Nombre actualizado.';
+
   static const String passwordResetSent =
       'Si el correo está registrado, te enviaremos un enlace para '
       'restablecer tu contraseña.';

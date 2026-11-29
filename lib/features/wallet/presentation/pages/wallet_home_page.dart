@@ -6,6 +6,7 @@ import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
+import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_state.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_filter.dart';
@@ -56,11 +57,13 @@ class WalletHomePage extends StatelessWidget {
             onPressed: () => _showSeedColorPicker(context),
           ),
           const _ThemeModeButton(),
+          const _ProfileAvatar(),
           PopupMenuButton<String>(
             tooltip: 'Más opciones',
             onSelected: (value) => switch (value) {
               'clear' => _confirmClear(context),
               'logout' => _confirmLogout(context),
+              'name' => _editDisplayName(context),
               _ => null,
             },
             itemBuilder: (_) => const [
@@ -69,6 +72,14 @@ class WalletHomePage extends StatelessWidget {
                 child: ListTile(
                   leading: Icon(Icons.delete_sweep_outlined),
                   title: Text('Vaciar historial'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              PopupMenuItem(
+                value: 'name',
+                child: ListTile(
+                  leading: Icon(Icons.badge_outlined),
+                  title: Text('Cambiar nombre'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
@@ -146,6 +157,20 @@ bool _onlyFilterChanged(MovementsState previous, MovementsState current) {
       previous.summary == current.summary &&
       previous.isSaving == current.isSaving &&
       previous.filter != current.filter;
+}
+
+/// Sesión 3 · Reto 2: pide el nombre y envía `AuthDisplayNameChanged`.
+Future<void> _editDisplayName(BuildContext context) async {
+  final current = switch (context.read<AuthBloc>().state) {
+    AuthAuthenticated(:final user) => user.displayName ?? '',
+    _ => '',
+  };
+  final name = await showDialog<String>(
+    context: context,
+    builder: (_) => _DisplayNameDialog(initialName: current),
+  );
+  if (name == null || !context.mounted) return;
+  context.read<AuthBloc>().add(AuthDisplayNameChanged(name));
 }
 
 /// Sesión 3: pide confirmación y envía `AuthLogoutRequested`. El `AuthGate`
@@ -327,10 +352,17 @@ class _SummaryView extends StatelessWidget {
       builder: (context, privacy) => ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          Text(
-            'Hola, estudiante UNSAAC',
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+          // Reto 2: saludo con el nombre del usuario autenticado.
+          BlocSelector<AuthBloc, AuthState, String>(
+            selector: (state) => switch (state) {
+              AuthAuthenticated(:final user) => user.visibleName,
+              _ => 'estudiante UNSAAC',
+            },
+            builder: (context, name) => Text(
+              'Hola, $name',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(height: 4),
@@ -542,6 +574,96 @@ class _LoadingView extends StatelessWidget {
           Text('Cargando tus movimientos...'),
         ],
       ),
+    );
+  }
+}
+
+/// Sesión 3 · Reto 2: avatar con la inicial del nombre en la barra.
+class _ProfileAvatar extends StatelessWidget {
+  const _ProfileAvatar();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return BlocSelector<AuthBloc, AuthState, AuthUserView?>(
+      selector: (state) => switch (state) {
+        AuthAuthenticated(:final user) => (
+          name: user.visibleName,
+          initial: user.initial,
+        ),
+        _ => null,
+      },
+      builder: (context, view) {
+        if (view == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Tooltip(
+            message: 'Sesión de ${view.name}',
+            child: CircleAvatar(
+              radius: 15,
+              backgroundColor: scheme.primaryContainer,
+              child: Text(
+                view.initial,
+                style: TextStyle(
+                  color: scheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Datos mínimos que el avatar necesita del usuario.
+typedef AuthUserView = ({String name, String initial});
+
+/// Sesión 3 · Reto 2: diálogo para escribir el nombre para mostrar.
+class _DisplayNameDialog extends StatefulWidget {
+  const _DisplayNameDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_DisplayNameDialog> createState() => _DisplayNameDialogState();
+}
+
+class _DisplayNameDialogState extends State<_DisplayNameDialog> {
+  late final TextEditingController _name = TextEditingController(
+    text: widget.initialName,
+  );
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Nombre para mostrar'),
+      content: TextField(
+        key: const Key('display_name_field'),
+        controller: _name,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'Tu nombre'),
+        onSubmitted: (value) => Navigator.pop(context, value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('display_name_save'),
+          onPressed: () => Navigator.pop(context, _name.text),
+          child: const Text('Guardar'),
+        ),
+      ],
     );
   }
 }

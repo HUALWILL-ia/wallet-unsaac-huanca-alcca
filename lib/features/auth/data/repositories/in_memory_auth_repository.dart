@@ -89,6 +89,22 @@ class InMemoryAuthRepository implements AuthRepository {
     return user;
   }
 
+  @override
+  Future<AuthUser> updateDisplayName(String name) async {
+    await _simulateNetwork();
+    final current = _currentUser;
+    if (current == null) {
+      throw const AuthException(
+        AuthFailureReason.unknown,
+        AuthMessages.unknown,
+      );
+    }
+    final updated = current.copyWith(displayName: name.trim());
+    _users[current.email] = updated;
+    _currentUser = updated;
+    return updated;
+  }
+
   /// Reto 1: en modo local no se envía ningún correo; solo se simula la
   /// latencia. Responde igual exista o no la cuenta.
   @override
