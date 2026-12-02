@@ -34,6 +34,10 @@ class FlakyWalletRepository implements WalletRepository {
     return summary;
   }
 
+  /// Sesión 5: el flujo en vivo no falla; solo delega.
+  @override
+  Stream<WalletSummary> watchSummary() => delegate.watchSummary();
+
   @override
   Future<WalletSummary> addMovement(Movement movement) =>
       _write(() => delegate.addMovement(movement));

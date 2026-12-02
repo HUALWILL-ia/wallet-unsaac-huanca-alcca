@@ -1,4 +1,4 @@
-# Wallet UNSAAC — Sesiones 2 a 4: flujo BLoC, autenticación y navegación protegida (D1 y D2)
+# Wallet UNSAAC — Sesiones 2 a 5: flujo BLoC, autenticación, navegación protegida y Firestore (D1, D2 y D3)
 
 Aplicativo de finanzas personales del curso **Desarrollo de Software II
 (IF616BIN)**, Escuela Profesional de Ingeniería Informática y de Sistemas,
@@ -8,8 +8,8 @@ Sobre el proyecto de la Sesión 1 (arquitectura por capas, `ThemeCubit`, tema
 persistente, saldo privado y color semilla), la Sesión 2 agrega un
 **`MovementsBloc`** con eventos y estados sellados, un repositorio con alta,
 baja y limpieza, una pantalla sin lógica de negocio y pruebas con `bloc_test`.
-Los datos siguen siendo de demostración en memoria; Firestore llega en la
-Sesión 5.
+Desde la Sesión 5 los movimientos se guardan en Cloud Firestore, una
+colección por usuario; sin Firebase se usan datos de demostración en memoria.
 
 ## Estado verificado
 
@@ -17,7 +17,7 @@ Sesión 5.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 126 pruebas aprobadas (S2: 75 · S3: +38 · S4: +5 de navegación y +8 de retos) |
+| `flutter test` | 134 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +8 del taller) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -26,6 +26,111 @@ Sesión 5.
 > de la Sesión 1) se retiraron porque el `MovementsBloc` asumió esa
 > responsabilidad; su comportamiento (carga, error, reintento) quedó cubierto
 > por las pruebas nuevas.
+
+## Sesión 5: Cloud Firestore (base de D3)
+
+Los movimientos dejan de vivir en memoria: con Firebase listo, la app usa
+**`FirestoreWalletRepository`** (`cloud_firestore`) y cada cuenta tiene su
+propia colección. Sin Firebase, el modo local en memoria sigue funcionando
+igual. La presentación no cambió: depende solo del contrato `WalletRepository`.
+
+### Modelo
+
+Ruta: **`users/{uid}/transactions/{txId}`**. El `id` del movimiento no se
+guarda como campo: es el identificador del documento.
+
+| Campo | Tipo Firestore | Restricción |
+|---|---|---|
+| `title` | string | 1 a 120 caracteres |
+| `category` | string | hasta 60 caracteres |
+| `amount` | number | mayor que 0 y hasta 1 000 000 |
+| `type` | string | `income` o `expense` |
+| `date` | timestamp | fecha del movimiento |
+
+**Por qué una subcolección y no una colección global con un campo `uid`.** La
+ruta expresa de quién es el dato: la consulta no necesita filtrar por `uid`
+(no se puede olvidar el filtro) y la regla de aislamiento se escribe una sola
+vez comparando `request.auth.uid` con el `{uid}` de la ruta.
+
+**Por qué `Timestamp` y no texto.** `Timestamp` ordena y filtra por rango
+correctamente; un texto depende del formato y de la zona horaria.
+
+`MovementFirestoreMapper` (`data/mappers`) es la única pieza que conoce el
+documento: `toMap` escribe los cinco campos con su tipo y `fromMap` recibe el
+`id` del documento y tolera campos faltantes. La entidad `Movement` no importa
+`cloud_firestore`.
+
+### Reglas y matriz de acceso
+
+`firestore.rules` exige sesión, compara `request.auth.uid` con el `uid` de la
+ruta y valida que el documento tenga **solo** los cinco campos, con su tipo,
+longitud, monto y fecha. Se publican con
+`firebase deploy --only firestore:rules,firestore:indexes`.
+
+| Caso | Usuario A | Usuario B |
+|---|---|---|
+| Lee su colección | Permitido | Permitido |
+| Lee la colección ajena | Denegado | Denegado |
+| Crea un movimiento válido | Permitido | Permitido |
+| Crea datos inválidos (monto 0, campo extra, `type` desconocido) | Denegado | Denegado |
+| Elimina su movimiento | Permitido | Permitido |
+| Sin sesión, cualquier lectura | Denegado | Denegado |
+
+La prueba de aislamiento se hizo con dos cuentas reales y con el simulador de
+reglas de Firebase Console (`permission-denied` al leer la colección ajena).
+
+### Índice compuesto
+
+`firestore.indexes.json` declara `transactions (type ASC, date DESC)`, el
+índice que necesita una consulta que filtre por tipo y ordene por fecha.
+La consulta actual (`orderBy('date', descending: true)`) usa un solo campo y
+Firestore la cubre con su índice automático. **Un índice no es caché:** acelera
+la consulta en el servidor.
+
+### Repositorio reactivo y caché sin conexión
+
+- `watchSummary()` se agregó al contrato. En Firestore es
+  `snapshots().map(_summary)`; en memoria, un `StreamController.broadcast`
+  que emite el estado inicial y cada cambio.
+- Las operaciones obtienen el `uid` de `FirebaseAuth.currentUser` y, si la
+  sesión aún se está restaurando, la esperan (`waitForSession`).
+- En Android, Firestore guarda una **caché local** activada por defecto: sin
+  conexión, la app muestra los últimos datos leídos y las escrituras quedan en
+  cola hasta recuperar la red. La caché no reemplaza a las reglas: cada
+  operación se valida cuando llega al servidor.
+- La pestaña **Perfil** muestra la tarjeta «Movimientos sincronizados», un
+  `StreamBuilder` sobre `watchSummary()` que se actualiza en vivo. El
+  `MovementsBloc` sigue siendo el dueño del estado de la billetera.
+- Si entra una cuenta distinta a la anterior, `app.dart` recarga el
+  `MovementsBloc` para no mostrar los movimientos de la cuenta previa.
+
+### Configuración local de despliegue
+
+`firebase.json` lo genera FlutterFire con datos del proyecto y está en
+`.gitignore`. Para publicar reglas e índices se le agrega la sección de
+`firebase.firestore.json` (plantilla versionada, sin identificadores):
+
+```json
+"firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json" }
+```
+
+### Pruebas de la sesión (8 nuevas, sin Firebase)
+
+| Archivo | Qué verifica |
+|---|---|
+| `test/movement_firestore_mapper_test.dart` (5) | `toMap` escribe `Timestamp` y no guarda el `id`; `fromMap` reconstruye el movimiento, convierte montos enteros y usa valores seguros si faltan campos. |
+| `test/in_memory_wallet_repository_test.dart` (+3) | `watchSummary` emite el estado inicial y vuelve a emitir tras alta, baja y limpieza. |
+
+### Lista de D3
+
+- [x] Colección por usuario operativa (`users/{uid}/transactions`).
+- [x] Reglas publicadas y probadas con dos usuarios.
+- [x] Mapper y modelo documentados y probados.
+- [x] Repositorio con `snapshots()` (`watchSummary`).
+- [x] Stream consumido por la interfaz (`StreamBuilder` en Perfil).
+- [x] Caché sin conexión explicada.
+- [x] Índice compuesto declarado.
+- [x] `flutter analyze` sin observaciones y pruebas en verde.
 
 ## Sesión 4: navegación protegida con GoRouter (cierre de D2)
 

@@ -5,13 +5,18 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dar
 ///
 /// La presentación y el dominio dependen de esta abstracción, nunca de una
 /// implementación concreta. En la Sesión 2 la implementación sigue siendo en
-/// memoria; en la Sesión 5 se sustituirá por Firestore sin tocar la interfaz.
+/// memoria; en la Sesión 5 se agrega `FirestoreWalletRepository` sin tocar la
+/// interfaz: la presentación sigue dependiendo solo de este contrato.
 ///
 /// Cada operación devuelve el resumen actualizado: el bloc no tiene que volver
 /// a leer ni calcular nada, y se puede probar el repositorio por separado.
 abstract interface class WalletRepository {
   /// Lee el resumen completo de la billetera.
   Future<WalletSummary> loadSummary();
+
+  /// Sesión 5: resumen en vivo. Emite el estado actual y luego cada cambio
+  /// (en Firestore, cada `snapshot` del servidor o de la caché local).
+  Stream<WalletSummary> watchSummary();
 
   /// Registra un movimiento y devuelve el resumen resultante.
   Future<WalletSummary> addMovement(Movement movement);

@@ -5,6 +5,7 @@ import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
 import 'package:wallet_unsaac/features/auth/data/repositories/in_memory_auth_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/flaky_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
+import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 
 /// Demostración de errores en el emulador (sin red ni Firebase):
 /// - `--dart-define=SIMULAR_ERROR=carga`: la primera carga falla (latencia 3 s).
@@ -31,7 +32,7 @@ Future<void> main() async {
   final firebaseStatus = await FirebaseBootstrap.initialize();
   final themePreferences = await SharedPrefsThemePreferences.create();
   final initialThemeMode = await themePreferences.loadMode();
-  final walletRepository = switch (_simulateError) {
+  final WalletRepository? walletRepository = switch (_simulateError) {
     'carga' || 'true' => FlakyWalletRepository(
       InMemoryWalletRepository(latency: const Duration(seconds: 3)),
     ),
@@ -40,7 +41,10 @@ Future<void> main() async {
       loadFailures: 0,
       writeFailures: 1,
     ),
-    _ => InMemoryWalletRepository(),
+    // Sesión 5: sin simulación, WalletApp elige Firestore (Firebase listo)
+    // o memoria (modo local). La expiración simulada usa la cuenta local,
+    // así que sus movimientos también son locales.
+    _ => _simulateExpiry ? InMemoryWalletRepository() : null,
   };
   runApp(
     WalletApp(

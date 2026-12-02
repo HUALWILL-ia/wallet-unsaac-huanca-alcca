@@ -4,6 +4,7 @@ import 'package:wallet_unsaac/features/auth/domain/entities/auth_user.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_state.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/cloud_sync_card.dart';
 
 /// Perfil de la sesión.
 ///
@@ -103,6 +104,16 @@ class ProfilePage extends StatelessWidget {
               color: scheme.onSurfaceVariant,
             ),
           ),
+          const SizedBox(height: 24),
+          Text(
+            'Datos',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          // Sesión 5: StreamBuilder sobre watchSummary().
+          const CloudSyncCard(),
         ],
       ),
     );

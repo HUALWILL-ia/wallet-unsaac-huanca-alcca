@@ -12,6 +12,7 @@ import 'package:wallet_unsaac/features/auth/domain/repositories/auth_repository.
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_state.dart';
+import 'package:wallet_unsaac/features/wallet/data/repositories/firestore_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
@@ -23,7 +24,8 @@ import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.d
 /// Aquí se inyectan las dependencias que el resto del árbol necesita. El
 /// orden es obligatorio:
 /// 1. `MultiRepositoryProvider` expone `WalletRepository` y `AuthRepository`
-///    (Sesión 3: Firebase si está listo; si no, el modo local en memoria).
+///    (Sesiones 3 y 5: Firebase Auth y Firestore si Firebase está listo; si
+///    no, el modo local en memoria).
 /// 2. `MultiBlocProvider` crea los blocs; leen los repositorios con
 ///    `context.read`, por eso van debajo del paso 1.
 /// 3. `_WalletView` crea el `AppRouter` UNA vez (Sesión 4) y monta
@@ -57,8 +59,9 @@ class WalletApp extends StatelessWidget {
   /// Modo leído en `main()` antes de `runApp`.
   final ThemeMode initialThemeMode;
 
-  /// Repositorio inyectable. Si es nulo se usa el de memoria. Permite probar
-  /// los estados de error con un repositorio que falla, sin red ni Firebase.
+  /// Repositorio inyectable. Si es nulo, Sesión 5: Firestore cuando Firebase
+  /// está listo y memoria en modo local. Las pruebas pasan uno en memoria o
+  /// uno que falla, sin red ni Firebase.
   final WalletRepository? walletRepository;
 
   /// Sesión 3: repositorio de autenticación inyectable. Las pruebas pasan un
@@ -70,7 +73,11 @@ class WalletApp extends StatelessWidget {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider<WalletRepository>(
-          create: (_) => walletRepository ?? InMemoryWalletRepository(),
+          create: (_) =>
+              walletRepository ??
+              (firebaseStatus.isReady
+                  ? FirestoreWalletRepository()
+                  : InMemoryWalletRepository()),
         ),
         RepositoryProvider<AuthRepository>(
           create: (_) =>
@@ -133,6 +140,10 @@ class _WalletViewState extends State<_WalletView> {
       GlobalKey<ScaffoldMessengerState>();
   late final AppRouter _router;
 
+  /// Sesión 5: usuario cuyos movimientos están cargados en el
+  /// `MovementsBloc`. Si entra otra cuenta, se recarga su colección.
+  String? _loadedUid;
+
   @override
   void initState() {
     super.initState();
@@ -169,17 +180,40 @@ class _WalletViewState extends State<_WalletView> {
           // El guardián solo decide la ruta; los mensajes de autenticación
           // (errores, cierre, expiración) se muestran aquí, sobre cualquier
           // pantalla.
-          builder: (context, child) => BlocListener<AuthBloc, AuthState>(
-            listenWhen: (previous, current) {
-              final message = _messageOf(current);
-              return message != null && message != _messageOf(previous);
-            },
-            listener: _showAuthMessage,
+          builder: (context, child) => MultiBlocListener(
+            listeners: [
+              BlocListener<AuthBloc, AuthState>(
+                listenWhen: (previous, current) {
+                  final message = _messageOf(current);
+                  return message != null && message != _messageOf(previous);
+                },
+                listener: _showAuthMessage,
+              ),
+              // Sesión 5: cada cuenta lee users/{uid}/transactions. Si entra
+              // un usuario distinto al anterior, se recarga su colección para
+              // no mostrar los movimientos de la cuenta previa.
+              BlocListener<AuthBloc, AuthState>(
+                listenWhen: (previous, current) =>
+                    current is AuthAuthenticated,
+                listener: _reloadForUser,
+              ),
+            ],
             child: child ?? const SizedBox.shrink(),
           ),
         );
       },
     );
+  }
+
+  void _reloadForUser(BuildContext context, AuthState state) {
+    if (state is! AuthAuthenticated) return;
+    final uid = state.user.uid;
+    final previous = _loadedUid;
+    _loadedUid = uid;
+    // La primera sesión ya la carga MovementsStarted al arrancar.
+    if (previous != null && previous != uid) {
+      context.read<MovementsBloc>().add(const MovementsStarted());
+    }
   }
 
   void _showAuthMessage(BuildContext context, AuthState state) {

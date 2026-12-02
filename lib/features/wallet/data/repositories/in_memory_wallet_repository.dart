@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
@@ -20,24 +22,36 @@ class InMemoryWalletRepository implements WalletRepository {
   /// de demostración ni la que recibe una prueba.
   final List<Movement> _movements;
 
+  /// Sesión 5: canal de cambios. `broadcast` permite varios oyentes (el
+  /// bloc, una tarjeta de la interfaz y las pruebas) a la vez.
+  final StreamController<WalletSummary> _changes =
+      StreamController<WalletSummary>.broadcast();
+
   @override
   Future<WalletSummary> loadSummary() async {
     await _simulateNetwork();
     return _snapshot();
   }
 
+  /// Sesión 5: emite el estado actual y luego cada cambio.
+  @override
+  Stream<WalletSummary> watchSummary() async* {
+    yield _snapshot();
+    yield* _changes.stream;
+  }
+
   @override
   Future<WalletSummary> addMovement(Movement movement) async {
     await _simulateNetwork();
     _movements.add(movement);
-    return _snapshot();
+    return _publish();
   }
 
   @override
   Future<WalletSummary> removeMovement(String movementId) async {
     await _simulateNetwork();
     _movements.removeWhere((movement) => movement.id == movementId);
-    return _snapshot();
+    return _publish();
   }
 
   @override
@@ -47,14 +61,14 @@ class InMemoryWalletRepository implements WalletRepository {
     if (index != -1) {
       _movements[index] = movement; // misma posición, sin duplicar
     }
-    return _snapshot();
+    return _publish();
   }
 
   @override
   Future<WalletSummary> clearMovements() async {
     await _simulateNetwork();
     _movements.clear();
-    return _snapshot();
+    return _publish();
   }
 
   Future<void> _simulateNetwork() async {
@@ -62,6 +76,16 @@ class InMemoryWalletRepository implements WalletRepository {
       await Future<void>.delayed(latency);
     }
   }
+
+  /// Sesión 5: avisa del cambio a los oyentes y devuelve el resumen nuevo.
+  WalletSummary _publish() {
+    final summary = _snapshot();
+    if (!_changes.isClosed) _changes.add(summary);
+    return summary;
+  }
+
+  /// Cierra el canal de cambios cuando la instancia deja de usarse.
+  Future<void> dispose() => _changes.close();
 
   /// Entrega una vista inmutable: el bloc y la interfaz no pueden alterar la
   /// lista interna del repositorio.
