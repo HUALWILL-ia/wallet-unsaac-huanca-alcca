@@ -128,12 +128,36 @@ class _Details extends StatelessWidget {
                 title: const Text('Ruta'),
                 subtitle: Text('Ruta: /movement/${movement.id}'),
               ),
+              // Sesión 5 · Reto 3: auditoría escrita por el servidor.
+              if (movement.createdAt != null) ...[
+                const Divider(height: 1),
+                ListTile(
+                  key: const Key('movement_audit'),
+                  leading: const Icon(Icons.history_rounded),
+                  title: const Text('Auditoría'),
+                  subtitle: Text(_auditText(movement)),
+                ),
+              ],
             ],
           ),
         ),
       ],
     );
   }
+}
+
+/// Reto 3: «Creado …, modificado … por uid».
+String _auditText(Movement movement) {
+  String stamp(DateTime? value) {
+    if (value == null) return '—';
+    final hour = value.hour.toString().padLeft(2, '0');
+    final minute = value.minute.toString().padLeft(2, '0');
+    return '${formatShortDate(value)} $hour:$minute';
+  }
+
+  return 'Creado: ${stamp(movement.createdAt)}\n'
+      'Modificado: ${stamp(movement.updatedAt)}\n'
+      'Autor (uid): ${movement.createdBy ?? '—'}';
 }
 
 class _NotFound extends StatelessWidget {

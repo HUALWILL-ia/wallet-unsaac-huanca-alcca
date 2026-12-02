@@ -23,6 +23,33 @@ abstract final class MovementFirestoreMapper {
 
   /// Reconstruye el movimiento. Tolera campos faltantes con valores seguros
   /// para que un documento incompleto no rompa toda la lista.
+  /// Reto 3: alta. Agrega la auditoría: las dos fechas las pone el servidor
+  /// y el autor es el `uid` de la sesión (las reglas lo verifican).
+  static Map<String, Object?> toCreateMap(
+    Movement movement, {
+    required String uid,
+  }) {
+    return {
+      ...toMap(movement),
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+      'createdBy': uid,
+    };
+  }
+
+  /// Reto 3: edición. No incluye `createdAt` ni `createdBy`: con `update`
+  /// Firestore conserva los valores guardados, y las reglas rechazan
+  /// cualquier intento de cambiarlos.
+  static Map<String, Object?> toUpdateMap(Movement movement) {
+    return {
+      ...toMap(movement),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  static DateTime? _optionalDate(Object? value) =>
+      value is Timestamp ? value.toDate() : null;
+
   static Movement fromMap(String id, Map<String, dynamic> data) {
     final rawDate = data['date'];
     final DateTime date;
@@ -47,6 +74,10 @@ abstract final class MovementFirestoreMapper {
           : MovementType.expense,
       date: date,
       deletedAt: rawDeletedAt is Timestamp ? rawDeletedAt.toDate() : null,
+      // Reto 3: la auditoría se conserva al leer.
+      createdAt: _optionalDate(data['createdAt']),
+      updatedAt: _optionalDate(data['updatedAt']),
+      createdBy: data['createdBy'] as String?,
     );
   }
 

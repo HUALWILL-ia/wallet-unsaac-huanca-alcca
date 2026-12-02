@@ -20,6 +20,9 @@ class Movement extends Equatable {
     required this.type,
     required this.date,
     this.deletedAt,
+    this.createdAt,
+    this.updatedAt,
+    this.createdBy,
   });
 
   final String id;
@@ -34,6 +37,13 @@ class Movement extends Equatable {
   final DateTime? deletedAt;
 
   bool get isDeleted => deletedAt != null;
+
+  /// Sesión 5 · Reto 3: auditoría. La escribe el servidor
+  /// (`FieldValue.serverTimestamp()` y el `uid` de la sesión), nunca la
+  /// pantalla. Son `null` en el modo local y en documentos anteriores al reto.
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final String? createdBy;
 
   bool get isIncome => type == MovementType.income;
 
@@ -57,6 +67,9 @@ class Movement extends Equatable {
       type: type ?? this.type,
       date: date ?? this.date,
       deletedAt: deletedAt,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      createdBy: createdBy,
     );
   }
 
@@ -70,10 +83,18 @@ class Movement extends Equatable {
       type: type,
       date: date,
       deletedAt: at,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      createdBy: createdBy,
     );
   }
 
   /// Todos los campos definen la identidad, incluida la fecha.
+  ///
+  /// Reto 3: la auditoría (`createdAt`, `updatedAt`, `createdBy`) queda
+  /// fuera a propósito. Son metadatos del servidor: si contaran, el mismo
+  /// movimiento parecería «cambiado» cuando Firestore resuelve la hora del
+  /// servidor, y el bloc emitiría estados de más.
   @override
   List<Object?> get props => [
     id,

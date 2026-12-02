@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 142 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +8 del taller y +4, +4 de los Retos 1 y 2) |
+| `flutter test` | 146 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +8 del taller y +12 de los tres retos) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -73,6 +73,7 @@ longitud, monto y fecha. Se publican con
 | Lee la colección ajena | Denegado | Denegado |
 | Crea un movimiento válido | Permitido | Permitido |
 | Crea datos inválidos (monto 0, campo extra, `type` desconocido) | Denegado | Denegado |
+| Crea con `createdBy` de otro usuario (Reto 3) | Denegado | Denegado |
 | Elimina su movimiento | Permitido | Permitido |
 | Sin sesión, cualquier lectura | Denegado | Denegado |
 
@@ -172,6 +173,37 @@ Eliminar un movimiento ya no borra el documento: `softDelete(movementId)` hace
 Pruebas: `test/s5_reto2_borrado_logico_test.dart` (4): desaparece de la lista
 pero queda en la papelera con su `id`, `watchSummary` deja de emitirlo, el
 mapper escribe y lee `deletedAt`, y `MovementRemoved` hace borrado lógico.
+
+### Reto 3 · Auditoría de escrituras
+
+Cada documento nuevo guarda **`createdAt`**, **`updatedAt`** y **`createdBy`**.
+
+| Operación | Qué escribe el cliente | Qué exige la regla |
+|---|---|---|
+| Alta (`set` con `toCreateMap`) | `createdAt` y `updatedAt` = `FieldValue.serverTimestamp()`; `createdBy` = `uid` de la sesión | `createdBy == request.auth.uid` y las dos fechas `== request.time` |
+| Edición (`update` con `toUpdateMap`) | Campos del movimiento + `updatedAt` del servidor | `createdAt` y `createdBy` iguales a los guardados; `updatedAt == request.time` |
+| Borrado lógico (`update`) | `deletedAt` + `updatedAt` del servidor | Igual que la edición |
+
+- **Por qué el cliente no debe poder cambiar `createdBy`.** El cliente es
+  código que el usuario controla: cualquiera puede modificar la app o llamar a
+  la API REST con su token. Si la regla confiara en el valor enviado, un
+  usuario podría registrar movimientos a nombre de otro o borrar la huella de
+  quién creó un dato, y la auditoría perdería su valor como prueba. Por eso la
+  regla lo compara con `request.auth.uid`, que viene del token firmado por
+  Firebase, y en una edición exige que no cambie.
+- **Por qué la hora del servidor.** La hora del teléfono se puede cambiar;
+  `request.time` no.
+- **Documentos anteriores al reto.** No tienen auditoría; las reglas usan
+  `get('createdAt', null)` para permitir editarlos sin inventar una fecha.
+- **Mapper.** `fromMap` conserva las tres marcas. En la entidad quedan fuera
+  de `props`: son metadatos del servidor y no deben hacer que el mismo
+  movimiento parezca «cambiado».
+- **Interfaz.** El detalle del movimiento muestra «Auditoría: creado,
+  modificado y autor (uid)».
+
+Pruebas: `test/s5_reto3_auditoria_test.dart` (4): el alta agrega autor y
+fechas del servidor, la edición no envía `createdAt` ni `createdBy`,
+`fromMap` conserva las marcas y `copyWith`/`markDeleted` no las pierden.
 
 ### Lista de D3
 
