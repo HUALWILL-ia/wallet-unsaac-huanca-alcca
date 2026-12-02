@@ -1,4 +1,4 @@
-﻿import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 
 /// Traduce entre la entidad de dominio y el documento de Firestore.
@@ -15,6 +15,9 @@ abstract final class MovementFirestoreMapper {
       'amount': movement.amount,
       'type': movement.type.name,
       'date': Timestamp.fromDate(movement.date),
+      // Reto 2: solo se escribe si el movimiento está en la papelera.
+      if (movement.deletedAt != null)
+        'deletedAt': Timestamp.fromDate(movement.deletedAt!),
     };
   }
 
@@ -32,6 +35,7 @@ abstract final class MovementFirestoreMapper {
       date = DateTime.fromMillisecondsSinceEpoch(0);
     }
 
+    final rawDeletedAt = data['deletedAt'];
     final rawTitle = (data['title'] as String?)?.trim() ?? '';
     return Movement(
       id: id,
@@ -42,6 +46,7 @@ abstract final class MovementFirestoreMapper {
           ? MovementType.income
           : MovementType.expense,
       date: date,
+      deletedAt: rawDeletedAt is Timestamp ? rawDeletedAt.toDate() : null,
     );
   }
 

@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 138 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +8 del taller y +4 del Reto 1) |
+| `flutter test` | 142 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +8 del taller y +4, +4 de los Retos 1 y 2) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -148,6 +148,30 @@ En la interfaz, la pestaña **Perfil** muestra la tarjeta «Este mes · …», u
 movimientos. Pruebas: `test/s5_reto1_rango_mes_test.dart` (4): límites del
 rango, diciembre → enero, la consulta excluye otros meses y ordena descendente,
 y se actualiza solo con altas del mismo mes.
+
+### Reto 2 · Borrado lógico
+
+Eliminar un movimiento ya no borra el documento: `softDelete(movementId)` hace
+`update({'deletedAt': Timestamp})` y el `MovementsBloc` lo usa en
+`MovementRemoved`. El documento conserva su `id` y todos sus campos.
+
+- **Activos.** `_summary` (Firestore) y `_snapshot` (memoria) descartan los
+  movimientos con `deletedAt`, así `loadSummary`, `watchSummary` y
+  `watchMonth` solo entregan activos. Se filtra al leer porque
+  `where('deletedAt', isNull: true)` no encuentra los documentos que **no
+  tienen** el campo, que son todos los creados antes del reto.
+- **Papelera.** `loadTrash()` devuelve los movimientos con `deletedAt`, con
+  su `id` original: la papelera se puede reconstruir (y restaurar en el
+  futuro quitando el campo).
+- **Mapper.** `toMap` solo escribe `deletedAt` si existe; `fromMap` lo lee
+  como `Timestamp`.
+- **Reglas.** `deletedAt` se agregó a `hasOnly` y se valida como
+  `timestamp` o ausente. El borrado físico (`delete`) sigue permitido solo al
+  dueño, para «vaciar historial».
+
+Pruebas: `test/s5_reto2_borrado_logico_test.dart` (4): desaparece de la lista
+pero queda en la papelera con su `id`, `watchSummary` deja de emitirlo, el
+mapper escribe y lee `deletedAt`, y `MovementRemoved` hace borrado lógico.
 
 ### Lista de D3
 

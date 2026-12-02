@@ -19,6 +19,7 @@ class Movement extends Equatable {
     required this.amount,
     required this.type,
     required this.date,
+    this.deletedAt,
   });
 
   final String id;
@@ -27,6 +28,12 @@ class Movement extends Equatable {
   final double amount;
   final MovementType type;
   final DateTime date;
+
+  /// Sesión 5 · Reto 2: momento del borrado lógico; `null` si está activo.
+  /// El documento no se elimina: queda en la papelera con el mismo `id`.
+  final DateTime? deletedAt;
+
+  bool get isDeleted => deletedAt != null;
 
   bool get isIncome => type == MovementType.income;
 
@@ -49,10 +56,32 @@ class Movement extends Equatable {
       amount: amount ?? this.amount,
       type: type ?? this.type,
       date: date ?? this.date,
+      deletedAt: deletedAt,
+    );
+  }
+
+  /// Reto 2: copia marcada como eliminada en [at], con el mismo `id`.
+  Movement markDeleted(DateTime at) {
+    return Movement(
+      id: id,
+      title: title,
+      category: category,
+      amount: amount,
+      type: type,
+      date: date,
+      deletedAt: at,
     );
   }
 
   /// Todos los campos definen la identidad, incluida la fecha.
   @override
-  List<Object?> get props => [id, title, category, amount, type, date];
+  List<Object?> get props => [
+    id,
+    title,
+    category,
+    amount,
+    type,
+    date,
+    deletedAt,
+  ];
 }

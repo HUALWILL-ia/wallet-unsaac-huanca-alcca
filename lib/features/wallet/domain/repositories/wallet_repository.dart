@@ -22,6 +22,13 @@ abstract interface class WalletRepository {
   /// reciente al más antiguo. No trae movimientos de otros meses.
   Stream<WalletSummary> watchMonth(DateTime month);
 
+  /// Sesión 5 · Reto 2: borrado lógico. Marca `deletedAt` y el movimiento
+  /// deja de aparecer en los resúmenes, pero el documento se conserva.
+  Future<WalletSummary> softDelete(String movementId);
+
+  /// Reto 2: la papelera, es decir, los movimientos con `deletedAt`.
+  Future<List<Movement>> loadTrash();
+
   /// Registra un movimiento y devuelve el resumen resultante.
   Future<WalletSummary> addMovement(Movement movement);
 

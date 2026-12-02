@@ -70,6 +70,25 @@ class InMemoryWalletRepository implements WalletRepository {
     return _publish();
   }
 
+  /// Reto 2: el movimiento se marca, no se quita de la lista interna.
+  @override
+  Future<WalletSummary> softDelete(String movementId) async {
+    await _simulateNetwork();
+    final index = _movements.indexWhere((item) => item.id == movementId);
+    if (index != -1 && !_movements[index].isDeleted) {
+      _movements[index] = _movements[index].markDeleted(DateTime.now());
+    }
+    return _publish();
+  }
+
+  @override
+  Future<List<Movement>> loadTrash() async {
+    await _simulateNetwork();
+    return List<Movement>.unmodifiable(
+      _movements.where((movement) => movement.isDeleted),
+    );
+  }
+
   @override
   Future<WalletSummary> updateMovement(Movement movement) async {
     await _simulateNetwork();
@@ -105,8 +124,12 @@ class InMemoryWalletRepository implements WalletRepository {
 
   /// Entrega una vista inmutable: el bloc y la interfaz no pueden alterar la
   /// lista interna del repositorio.
-  WalletSummary _snapshot() =>
-      WalletSummary(movements: List<Movement>.unmodifiable(_movements));
+  /// Reto 2: solo los movimientos activos (sin `deletedAt`).
+  WalletSummary _snapshot() => WalletSummary(
+    movements: List<Movement>.unmodifiable(
+      _movements.where((movement) => !movement.isDeleted),
+    ),
+  );
 
   static final List<Movement> _demoMovements = <Movement>[
     Movement(

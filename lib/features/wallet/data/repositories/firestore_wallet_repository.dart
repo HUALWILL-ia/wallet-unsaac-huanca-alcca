@@ -48,8 +48,12 @@ class FirestoreWalletRepository implements WalletRepository {
   }
 
   WalletSummary _summary(QuerySnapshot<Map<String, dynamic>> snapshot) {
+    // Reto 2: solo los activos. Se filtra al leer porque Firestore no
+    // encuentra con `where('deletedAt', isNull: true)` los documentos que no
+    // tienen el campo (todos los creados antes del reto).
     final movements = snapshot.docs
         .map(MovementFirestoreMapper.fromSnapshot)
+        .where((movement) => !movement.isDeleted)
         .toList(growable: false);
     return WalletSummary(movements: movements);
   }
@@ -98,6 +102,27 @@ class FirestoreWalletRepository implements WalletRepository {
       uid,
     ).doc(movement.id).set(MovementFirestoreMapper.toMap(movement));
     return loadSummary();
+  }
+
+  /// Reto 2: `update` solo toca `deletedAt`; el resto del documento y su
+  /// `id` se conservan, así la papelera se puede reconstruir.
+  @override
+  Future<WalletSummary> softDelete(String movementId) async {
+    final uid = await _uid();
+    await _transactions(uid).doc(movementId).update({
+      'deletedAt': Timestamp.fromDate(DateTime.now()),
+    });
+    return loadSummary();
+  }
+
+  @override
+  Future<List<Movement>> loadTrash() async {
+    final uid = await _uid();
+    final snapshot = await _ordered(uid).get();
+    return snapshot.docs
+        .map(MovementFirestoreMapper.fromSnapshot)
+        .where((movement) => movement.isDeleted)
+        .toList(growable: false);
   }
 
   @override
