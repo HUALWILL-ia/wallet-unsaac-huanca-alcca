@@ -139,6 +139,9 @@ class _FailingRepository implements WalletRepository {
       Stream<WalletSummary>.error(Exception('Servicio no disponible'));
 
   @override
+  Stream<WalletSummary> watchMonth(DateTime month) => watchSummary();
+
+  @override
   Future<WalletSummary> addMovement(Movement movement) async {
     throw Exception('Servicio no disponible');
   }

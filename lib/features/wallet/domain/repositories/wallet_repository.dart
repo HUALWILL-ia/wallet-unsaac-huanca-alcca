@@ -18,6 +18,10 @@ abstract interface class WalletRepository {
   /// (en Firestore, cada `snapshot` del servidor o de la caché local).
   Stream<WalletSummary> watchSummary();
 
+  /// Sesión 5 · Reto 1: resumen en vivo de un solo mes calendario, del más
+  /// reciente al más antiguo. No trae movimientos de otros meses.
+  Stream<WalletSummary> watchMonth(DateTime month);
+
   /// Registra un movimiento y devuelve el resumen resultante.
   Future<WalletSummary> addMovement(Movement movement);
 

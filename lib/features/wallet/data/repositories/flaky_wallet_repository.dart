@@ -39,6 +39,10 @@ class FlakyWalletRepository implements WalletRepository {
   Stream<WalletSummary> watchSummary() => delegate.watchSummary();
 
   @override
+  Stream<WalletSummary> watchMonth(DateTime month) =>
+      delegate.watchMonth(month);
+
+  @override
   Future<WalletSummary> addMovement(Movement movement) =>
       _write(() => delegate.addMovement(movement));
 

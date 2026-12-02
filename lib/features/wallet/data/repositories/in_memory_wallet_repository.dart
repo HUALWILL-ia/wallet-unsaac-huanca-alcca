@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wallet_unsaac/features/wallet/domain/entities/month_range.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
@@ -38,6 +39,21 @@ class InMemoryWalletRepository implements WalletRepository {
   Stream<WalletSummary> watchSummary() async* {
     yield _snapshot();
     yield* _changes.stream;
+  }
+
+  /// Reto 1: el mismo flujo, filtrado al mes y ordenado por fecha
+  /// descendente, igual que la consulta de Firestore.
+  @override
+  Stream<WalletSummary> watchMonth(DateTime month) {
+    final range = MonthRange.of(month);
+    return watchSummary().map((summary) {
+      final movements =
+          summary.movements
+              .where((movement) => range.contains(movement.date))
+              .toList()
+            ..sort((a, b) => b.date.compareTo(a.date));
+      return WalletSummary(movements: List.unmodifiable(movements));
+    });
   }
 
   @override

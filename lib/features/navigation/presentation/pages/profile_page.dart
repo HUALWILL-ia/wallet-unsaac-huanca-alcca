@@ -5,6 +5,7 @@ import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.da
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_state.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/cloud_sync_card.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/month_summary_card.dart';
 
 /// Perfil de la sesión.
 ///
@@ -114,6 +115,9 @@ class ProfilePage extends StatelessWidget {
           const SizedBox(height: 8),
           // Sesión 5: StreamBuilder sobre watchSummary().
           const CloudSyncCard(),
+          const SizedBox(height: 8),
+          // Sesión 5 · Reto 1: StreamBuilder sobre watchMonth(mes actual).
+          const MonthSummaryCard(),
         ],
       ),
     );

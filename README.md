@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 134 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +8 del taller) |
+| `flutter test` | 138 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +8 del taller y +4 del Reto 1) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -120,6 +120,34 @@ la consulta en el servidor.
 |---|---|
 | `test/movement_firestore_mapper_test.dart` (5) | `toMap` escribe `Timestamp` y no guarda el `id`; `fromMap` reconstruye el movimiento, convierte montos enteros y usa valores seguros si faltan campos. |
 | `test/in_memory_wallet_repository_test.dart` (+3) | `watchSummary` emite el estado inicial y vuelve a emitir tras alta, baja y limpieza. |
+
+### Reto 1 · Consulta por rango de fechas
+
+`watchMonth(DateTime month)` se agregó al contrato. `MonthRange.of(month)`
+calcula el intervalo **`[inicio del mes, inicio del mes siguiente)`**: el
+límite superior queda fuera, así un movimiento del 1 de diciembre a las 00:00
+no se cuenta en noviembre, y `DateTime(año, 13)` resuelve diciembre → enero.
+
+```dart
+_transactions(uid)
+    .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(range.start))
+    .where('date', isLessThan: Timestamp.fromDate(range.end))
+    .orderBy('date', descending: true)
+    .snapshots()
+```
+
+**Índice necesario.** El rango y el orden usan el **mismo campo** (`date`), así
+que Firestore resuelve la consulta con su índice automático de un solo campo y
+no hace falta declarar otro. Si además se filtrara por tipo
+(`where('type', isEqualTo: 'expense')` + rango en `date`), haría falta el
+índice compuesto `transactions (type ASC, date DESC)` que ya está en
+`firestore.indexes.json`.
+
+En la interfaz, la pestaña **Perfil** muestra la tarjeta «Este mes · …», un
+`StreamBuilder` sobre `watchMonth(DateTime.now())`, junto a la de todos los
+movimientos. Pruebas: `test/s5_reto1_rango_mes_test.dart` (4): límites del
+rango, diciembre → enero, la consulta excluye otros meses y ordena descendente,
+y se actualiza solo con altas del mismo mes.
 
 ### Lista de D3
 
