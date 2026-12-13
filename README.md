@@ -1,4 +1,4 @@
-# Wallet UNSAAC — Sesiones 2 a 5: flujo BLoC, autenticación, navegación protegida y Firestore (D1, D2 y D3)
+# Wallet UNSAAC — Sesiones 2 a 6: flujo BLoC, autenticación, navegación protegida, Firestore y CRUD reactivo (D1, D2 y D3)
 
 Aplicativo de finanzas personales del curso **Desarrollo de Software II
 (IF616BIN)**, Escuela Profesional de Ingeniería Informática y de Sistemas,
@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 146 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +8 del taller y +12 de los tres retos) |
+| `flutter test` | 155 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +9 del taller) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -26,6 +26,103 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 > de la Sesión 1) se retiraron porque el `MovementsBloc` asumió esa
 > responsabilidad; su comportamiento (carga, error, reintento) quedó cubierto
 > por las pruebas nuevas.
+
+## Sesión 6: CRUD reactivo y estados de interfaz (cierre de D3)
+
+La app permite **crear, leer, actualizar y eliminar** movimientos desde un
+formulario real, y la lista se actualiza sola desde el stream de Firestore.
+
+### Flujo
+
+```
+Formulario ─► MovementAdded / MovementUpdated / MovementRemoved ─► MovementsBloc
+   ▲                                                                   │
+   │                                              WalletRepository (Firestore)
+   │                                                                   │
+BlocConsumer ◄── MovementsReady ◄── emit.forEach(watchSummary()) ◄── snapshots()
+```
+
+La pantalla **no modifica la lista**: envía un evento y espera el estado.
+
+| Operación | Evento | Repositorio |
+|---|---|---|
+| Leer | `MovementsStarted` | `watchSummary()` con `emit.forEach` |
+| Crear | `MovementAdded` | `addMovement` (con auditoría, S5) |
+| Actualizar | `MovementUpdated` | `updateMovement` (`update`, conserva `createdAt`) |
+| Eliminar | `MovementRemoved` | `softDelete` (papelera, S5) |
+
+### Decisiones
+
+- **Bloc reactivo.** `MovementsStarted` emite `Loading` y se suscribe a
+  `watchSummary()` con `emit.forEach`; cada `snapshot` (también los cambios
+  hechos desde otro dispositivo) se vuelve `MovementsReady`. El manejador usa
+  el transformador **`restartable()`** (`bloc_concurrency`): un reintento o un
+  cambio de cuenta cancela la suscripción anterior, así nunca hay dos streams
+  vivos. `emit.forEach` cancela la suscripción al cerrar el bloc.
+- **Escrituras pesimistas.** El bloc emite el resumen que devuelve el
+  repositorio; el stream emite el mismo resumen y, como los estados se
+  comparan por valor, BLoC no lo repite.
+- **Sesión y stream.** Con Firestore, al cerrar sesión la suscripción termina
+  (`permission-denied`); `app.dart` vuelve a enviar `MovementsStarted` al
+  entrar de nuevo, aunque sea la misma cuenta.
+- **Vacío no es error.** Es un `MovementsReady` con lista vacía: tarjeta con
+  explicación y botón «Registrar movimiento».
+
+| Estado | Qué muestra |
+|---|---|
+| `MovementsLoading` | Indicador «Cargando tus movimientos…» |
+| `MovementsReady` vacío | Mensaje y acción para crear |
+| `MovementsReady` con datos | Saldo y lista |
+| `MovementsFailure` sin lista | Mensaje y «Reintentar» |
+| `MovementsFailure` con lista | La lista sigue y un SnackBar con «Reintentar» |
+
+- **Widgets BLoC.** `BlocConsumer` pinta la pantalla y muestra el SnackBar de
+  los fallos (`listenWhen`); `BlocSelector` reconstruye la tarjeta de saldo
+  solo cuando cambia el resumen y la lista solo cuando cambian los
+  movimientos visibles.
+- **Formulario** (`movement_form_sheet.dart`). Hoja modal con título (1–120),
+  categoría (1–60), monto (> 0, hasta 1 000 000, acepta coma), tipo y fecha.
+  Devuelve un `Movement`; **no conoce el bloc**. El mismo formulario sirve
+  para alta (`MovementAdded`) y edición (`MovementUpdated`, solo si hubo un
+  cambio). Las reglas de Firestore repiten estas validaciones en el servidor.
+- **Eliminación con confirmación.** `AlertDialog` con el título del
+  movimiento, «Cancelar» y «Eliminar».
+- **Lista.** `ListView.builder` con `ValueKey(movement.id)` en cada fila.
+- **Saldo en el dominio.** `WalletSummary.income`, `expenses` y `balance`;
+  la pantalla solo lo pinta con `MoneyFormat`.
+- Los botones rápidos «Ingreso» y «Egreso» se conservan para demostraciones y
+  para las pruebas de las sesiones anteriores; el alta real es el botón
+  flotante «Nueva transacción».
+
+### Pruebas de la sesión (9 nuevas)
+
+| Archivo | Qué verifica |
+|---|---|
+| `test/s6_crud_reactivo_test.dart` (5) | Cambio externo por el stream, alta, actualización, baja, error del stream y reintento. |
+| `test/movement_form_test.dart` (4) | Estado vacío con acción y alta desde el formulario; validación; cancelar eliminación; edición desde la fila. |
+
+`movements_page_test.dart` se actualizó: eliminar ahora pide confirmación.
+
+### Reglas verificadas con dos usuarios
+
+Con peticiones REST autenticadas como A y como B (mismo método que en la
+Sesión 5, ahora con `:commit` y `REQUEST_TIME` para cumplir la auditoría):
+A crea un movimiento válido (permitido); B lee la colección de A, A crea un
+monto negativo y A crea un tipo desconocido (los tres `403
+PERMISSION_DENIED`).
+
+### Lista de D3 (cierre)
+
+- [x] CRUD por usuario (`users/{uid}/transactions`).
+- [x] Reglas verificadas con dos usuarios.
+- [x] Estados de carga, vacío y error.
+- [x] Formulario validado.
+- [x] Eliminación con confirmación.
+- [x] Saldo en dominio.
+- [x] Lista con claves.
+- [x] Pruebas de bloc y de widget.
+- [x] `flutter analyze` y pruebas en verde.
+- [x] README y evidencias.
 
 ## Sesión 5: Cloud Firestore (base de D3)
 

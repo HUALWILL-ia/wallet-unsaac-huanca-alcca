@@ -37,6 +37,9 @@ class InMemoryWalletRepository implements WalletRepository {
   /// Sesión 5: emite el estado actual y luego cada cambio.
   @override
   Stream<WalletSummary> watchSummary() async* {
+    // Sesión 6: la primera lectura tiene la misma latencia que loadSummary,
+    // así la pantalla muestra «Cargando…» antes del primer resumen.
+    await _simulateNetwork();
     yield _snapshot();
     yield* _changes.stream;
   }

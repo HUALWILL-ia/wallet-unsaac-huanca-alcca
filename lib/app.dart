@@ -144,6 +144,9 @@ class _WalletViewState extends State<_WalletView> {
   /// `MovementsBloc`. Si entra otra cuenta, se recarga su colección.
   String? _loadedUid;
 
+  /// Sesión 6: hubo un cierre de sesión desde la última carga.
+  bool _signedOutSinceLoad = false;
+
   @override
   void initState() {
     super.initState();
@@ -194,7 +197,8 @@ class _WalletViewState extends State<_WalletView> {
               // no mostrar los movimientos de la cuenta previa.
               BlocListener<AuthBloc, AuthState>(
                 listenWhen: (previous, current) =>
-                    current is AuthAuthenticated,
+                    current is AuthAuthenticated ||
+                    current is AuthUnauthenticated,
                 listener: _reloadForUser,
               ),
             ],
@@ -206,12 +210,24 @@ class _WalletViewState extends State<_WalletView> {
   }
 
   void _reloadForUser(BuildContext context, AuthState state) {
+    if (state is AuthUnauthenticated) {
+      if (_loadedUid != null) _signedOutSinceLoad = true;
+      return;
+    }
     if (state is! AuthAuthenticated) return;
     final uid = state.user.uid;
     final previous = _loadedUid;
+    final signedOut = _signedOutSinceLoad;
     _loadedUid = uid;
+    _signedOutSinceLoad = false;
     // La primera sesión ya la carga MovementsStarted al arrancar.
-    if (previous != null && previous != uid) {
+    if (previous == null) return;
+    // Sesión 6: con Firestore, el stream del bloc depende de la sesión: al
+    // cerrarla, Firestore corta la suscripción (permission-denied). Al volver
+    // a entrar, aunque sea la misma cuenta, hay que suscribirse de nuevo.
+    final sessionBound =
+        context.read<WalletRepository>() is FirestoreWalletRepository;
+    if (previous != uid || (signedOut && sessionBound)) {
       context.read<MovementsBloc>().add(const MovementsStarted());
     }
   }

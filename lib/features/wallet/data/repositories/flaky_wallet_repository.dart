@@ -34,9 +34,18 @@ class FlakyWalletRepository implements WalletRepository {
     return summary;
   }
 
-  /// Sesión 5: el flujo en vivo no falla; solo delega.
+  /// Sesión 6: el bloc lee con `watchSummary`, así que las primeras
+  /// [loadFailures] suscripciones fallan (después de la misma espera) y las
+  /// siguientes delegan.
   @override
-  Stream<WalletSummary> watchSummary() => delegate.watchSummary();
+  Stream<WalletSummary> watchSummary() async* {
+    _loads++;
+    if (_loads <= loadFailures) {
+      await delegate.loadSummary();
+      throw Exception('sin conexión (simulado)');
+    }
+    yield* delegate.watchSummary();
+  }
 
   @override
   Stream<WalletSummary> watchMonth(DateTime month) =>

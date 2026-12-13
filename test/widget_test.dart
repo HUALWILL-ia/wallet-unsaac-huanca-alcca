@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wallet_unsaac/app.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
@@ -23,7 +23,7 @@ void main() {
 
     await tester.dragUntilVisible(
       find.text('Firebase: no configurado (modo local)'),
-      find.byType(ListView),
+      find.byType(ListView).first,
       const Offset(0, -250),
     );
     await tester.pumpAndSettle();

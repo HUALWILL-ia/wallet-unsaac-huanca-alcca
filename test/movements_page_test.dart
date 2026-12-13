@@ -90,7 +90,7 @@ void main() {
       expect(find.text('8 registros'), findsOneWidget);
     });
 
-    testWidgets('eliminar un movimiento envía MovementRemoved', (
+    testWidgets('eliminar un movimiento pide confirmación y envía MovementRemoved', (
       tester,
     ) async {
       _useTallScreen(tester);
@@ -100,6 +100,10 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Eliminar Sueldo de prácticas'));
+      await tester.pumpAndSettle();
+      // Sesión 6: primero aparece la confirmación.
+      expect(find.text('¿Eliminar movimiento?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('confirm_delete')));
       await tester.pumpAndSettle();
 
       expect(find.text('Sueldo de prácticas'), findsNothing);

@@ -18,8 +18,8 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_state.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/widgets/edit_movement_dialog.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_form_sheet.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
 /// Pantalla principal de Wallet UNSAAC.
@@ -98,9 +98,16 @@ class WalletHomePage extends StatelessWidget {
           const SizedBox(width: 4),
         ],
       ),
-      // Reto 3: el listener avisa los fallos de alta, baja o edición con un
-      // SnackBar; el builder decide qué vista pintar.
-      body: BlocListener<MovementsBloc, MovementsState>(
+      // Sesión 6: botón de alta siempre visible.
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('new_movement_fab'),
+        onPressed: () => _openMovementForm(context),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Nueva transacción'),
+      ),
+      // Sesión 6: BlocConsumer = listener (SnackBar de los fallos de alta,
+      // baja o edición) + builder (qué vista pintar) en un solo widget.
+      body: BlocConsumer<MovementsBloc, MovementsState>(
         listenWhen: (previous, current) =>
             current is MovementsFailure &&
             current.summary != null &&
@@ -121,32 +128,28 @@ class WalletHomePage extends StatelessWidget {
               ),
             );
         },
-        child: BlocBuilder<MovementsBloc, MovementsState>(
-          // Reto 4: si solo cambió el filtro, no se reconstruye la vista
-          // completa (tarjeta de saldo, acciones); de la lista se encarga
-          // un BlocSelector.
-          buildWhen: (previous, current) => !_onlyFilterChanged(
-            previous,
-            current,
+        // Reto 4 (S2): si solo cambió el filtro, no se reconstruye la vista
+        // completa (tarjeta de saldo, acciones); de la lista se encarga un
+        // BlocSelector.
+        buildWhen: (previous, current) =>
+            !_onlyFilterChanged(previous, current),
+        builder: (context, state) => switch (state) {
+          MovementsInitial() || MovementsLoading() => const _LoadingView(),
+          // Fallo de alta, baja o edición: la lista no se pierde.
+          MovementsFailure(summary: final WalletSummary summary) =>
+            _SummaryView(summary: summary, firebaseStatus: firebaseStatus),
+          // Fallo de la carga inicial: no hay lista que mostrar.
+          MovementsFailure(:final message) => _ErrorView(
+            message: message,
+            onRetry: () =>
+                context.read<MovementsBloc>().add(const MovementsStarted()),
           ),
-          builder: (context, state) => switch (state) {
-            MovementsInitial() || MovementsLoading() => const _LoadingView(),
-            // Fallo de alta, baja o edición: la lista no se pierde.
-            MovementsFailure(summary: final WalletSummary summary) =>
-              _SummaryView(summary: summary, firebaseStatus: firebaseStatus),
-            // Fallo de la carga inicial: no hay lista que mostrar.
-            MovementsFailure(:final message) => _ErrorView(
-              message: message,
-              onRetry: () =>
-                  context.read<MovementsBloc>().add(const MovementsStarted()),
-            ),
-            MovementsReady(:final summary, :final isSaving) => _SummaryView(
-              summary: summary,
-              isSaving: isSaving,
-              firebaseStatus: firebaseStatus,
-            ),
-          },
-        ),
+          MovementsReady(:final summary, :final isSaving) => _SummaryView(
+            summary: summary,
+            isSaving: isSaving,
+            firebaseStatus: firebaseStatus,
+          ),
+        },
       ),
     );
   }
@@ -228,15 +231,52 @@ Future<void> _confirmClear(BuildContext context) async {
   context.read<MovementsBloc>().add(const MovementsCleared());
 }
 
-/// Reto 1: abre el formulario y, si el usuario guarda un cambio real, envía
-/// `MovementUpdated`. La pantalla no recalcula el saldo: lo hace el dominio.
-Future<void> _editMovement(BuildContext context, Movement movement) async {
-  final edited = await showDialog<Movement>(
+/// Sesión 6: abre el formulario en una hoja modal. Sin [initial] es un alta
+/// y envía `MovementAdded`; con [initial] es una edición y envía
+/// `MovementUpdated` solo si hubo un cambio real. La pantalla no modifica la
+/// lista ni recalcula el saldo: envía el evento y espera el estado.
+Future<void> _openMovementForm(
+  BuildContext context, {
+  Movement? initial,
+}) async {
+  final result = await showModalBottomSheet<Movement>(
     context: context,
-    builder: (_) => EditMovementDialog(movement: movement),
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => MovementFormSheet(initial: initial),
   );
-  if (edited == null || edited == movement || !context.mounted) return;
-  context.read<MovementsBloc>().add(MovementUpdated(edited));
+  if (result == null || result == initial || !context.mounted) return;
+  final bloc = context.read<MovementsBloc>();
+  bloc.add(initial == null ? MovementAdded(result) : MovementUpdated(result));
+}
+
+/// Sesión 6: una acción destructiva no se ejecuta con un solo toque. Solo si
+/// el usuario confirma se envía `MovementRemoved`.
+Future<void> _confirmDelete(BuildContext context, Movement movement) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      icon: const Icon(Icons.delete_outline_rounded),
+      title: const Text('¿Eliminar movimiento?'),
+      content: Text(
+        '«${movement.title}» dejará de aparecer en tu billetera y en el '
+        'saldo. Quedará en la papelera.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('confirm_delete'),
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Eliminar'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  context.read<MovementsBloc>().add(MovementRemoved(movement.id));
 }
 
 /// Construye un movimiento de demostración y lo envía como evento.
@@ -353,7 +393,9 @@ class _SummaryView extends StatelessWidget {
     // no cambian, solo cómo se muestran.
     return BlocBuilder<PrivacyCubit, PrivacyState>(
       builder: (context, privacy) => ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        // Sesión 6: espacio inferior para que el botón flotante no tape la
+        // última fila.
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
         children: [
           // Reto 2: saludo con el nombre del usuario autenticado.
           BlocSelector<AuthBloc, AuthState, String>(
@@ -374,10 +416,20 @@ class _SummaryView extends StatelessWidget {
             style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 20),
-          BalanceCard(
-            summary: summary,
-            hideBalance: privacy.hidden,
-            onToggleVisibility: () => context.read<PrivacyCubit>().toggle(),
+          // Sesión 6: BlocSelector — la tarjeta solo se reconstruye cuando
+          // cambia el resumen, no por «Guardando…» ni por el filtro.
+          BlocSelector<MovementsBloc, MovementsState, WalletSummary>(
+            selector: (state) => switch (state) {
+              MovementsReady(summary: final current) => current,
+              MovementsFailure(summary: final WalletSummary current) =>
+                current,
+              _ => summary,
+            },
+            builder: (context, current) => BalanceCard(
+              summary: current,
+              hideBalance: privacy.hidden,
+              onToggleVisibility: () => context.read<PrivacyCubit>().toggle(),
+            ),
           ),
           const SizedBox(height: 20),
           Row(
@@ -516,26 +568,34 @@ class _MovementList extends StatelessWidget {
             child: Center(child: Text('No hay movimientos de este tipo.')),
           );
         }
-        return Column(
-          children: [
-            for (final movement in movements) ...[
-              MovementTile(
+        // Sesión 6: ListView.builder construye solo las filas visibles.
+        // Va dentro del ListView de la pantalla, por eso shrinkWrap y sin
+        // scroll propio. ValueKey(id) mantiene cada fila asociada a su
+        // movimiento al eliminar o reordenar.
+        return ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          itemCount: movements.length,
+          itemBuilder: (context, index) {
+            final movement = movements[index];
+            return Padding(
+              key: ValueKey(movement.id),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: MovementTile(
                 movement: movement,
                 hideAmount: hideAmount,
-                onEdit: () => _editMovement(context, movement),
+                onEdit: () => _openMovementForm(context, initial: movement),
                 // Sesión 4: el detalle se abre con la ruta nombrada y el id
                 // como parámetro de ruta.
                 onTap: () => context.pushNamed(
                   AppRoutes.movementDetailName,
                   pathParameters: {'id': movement.id},
                 ),
-                onDelete: () => context.read<MovementsBloc>().add(
-                  MovementRemoved(movement.id),
-                ),
+                onDelete: () => _confirmDelete(context, movement),
               ),
-              const SizedBox(height: 10),
-            ],
-          ],
+            );
+          },
         );
       },
     );
@@ -768,6 +828,22 @@ class _EmptyMovements extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const Text('Todavía no registraste movimientos.'),
+            const SizedBox(height: 4),
+            Text(
+              'Registra tu primer ingreso o gasto para ver tu saldo.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Sesión 6: el estado vacío no es un error: ofrece la acción.
+            FilledButton.icon(
+              key: const Key('empty_add'),
+              onPressed: () => _openMovementForm(context),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Registrar movimiento'),
+            ),
           ],
         ),
       ),

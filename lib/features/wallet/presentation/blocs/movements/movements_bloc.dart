@@ -1,3 +1,4 @@
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
@@ -13,7 +14,10 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   MovementsBloc({required this._repository})
     : super(const MovementsInitial()) {
-    on<MovementsStarted>(_onStarted);
+    // Sesión 6: `restartable` cancela la suscripción anterior si llega otro
+    // MovementsStarted (reintento o cambio de usuario): nunca hay dos
+    // streams vivos a la vez.
+    on<MovementsStarted>(_onStarted, transformer: restartable());
     on<MovementAdded>(_onAdded);
     on<MovementRemoved>(_onRemoved);
     on<MovementUpdated>(_onUpdated);
@@ -34,6 +38,11 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   static const String updateFailureMessage =
       'No se pudo actualizar el movimiento.';
 
+  /// Sesión 6: lectura reactiva. Emite `MovementsLoading` y se suscribe a
+  /// `watchSummary()` con `emit.forEach`: cada emisión del repositorio (en
+  /// Firestore, cada `snapshot`, también los cambios hechos desde otro
+  /// dispositivo) se convierte en `MovementsReady`. El stream es la fuente de
+  /// verdad; `emit.forEach` cancela la suscripción cuando el bloc se cierra.
   Future<void> _onStarted(
     MovementsStarted event,
     Emitter<MovementsState> emit,
@@ -41,7 +50,14 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     if (emit.isDone) return;
     // Solo la carga inicial muestra el indicador de pantalla completa.
     emit(const MovementsLoading());
-    await _execute(emit, loadFailureMessage, _repository.loadSummary);
+    await emit.forEach<WalletSummary>(
+      _repository.watchSummary(),
+      // El filtro elegido se conserva cuando llega un resumen nuevo.
+      onData: (summary) => MovementsReady(summary, filter: _currentFilter),
+      // Sin resumen previo: vista de error; con lista visible: se conserva.
+      onError: (error, stackTrace) =>
+          MovementsFailure(loadFailureMessage, summary: _visibleSummary),
+    );
   }
 
   /// Reto 2: si la lista ya está visible, primero se emite una copia con
@@ -113,8 +129,12 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     }
   }
 
-  /// Patrón común de las cuatro operaciones: ejecutar, emitir el resumen o
-  /// emitir un estado de error. La interfaz nunca ve la excepción original,
+  /// Patrón común de las escrituras: ejecutar, emitir el resumen o emitir un
+  /// estado de error.
+  ///
+  /// Sesión 6: el resumen que devuelve el repositorio es el mismo que luego
+  /// emite el stream; como los estados se comparan por valor, BLoC no repite
+  /// la emisión. Así el bloc funciona igual con o sin suscripción activa. La interfaz nunca ve la excepción original,
   /// solo un mensaje que puede mostrar.
   ///
   /// `emit.isDone` se comprueba después de cada `await` porque el bloc pudo
