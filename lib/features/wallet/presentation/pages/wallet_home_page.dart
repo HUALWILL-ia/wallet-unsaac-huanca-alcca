@@ -164,7 +164,7 @@ bool _onlyFilterChanged(MovementsState previous, MovementsState current) {
       previous.summary == current.summary &&
       previous.isSaving == current.isSaving &&
       previous.isSyncing == current.isSyncing &&
-      previous.filter != current.filter;
+      (previous.filter != current.filter || previous.query != current.query);
 }
 
 /// Sesión 3 · Reto 2: pide el nombre y envía `AuthDisplayNameChanged`.
@@ -514,43 +514,115 @@ class _SummaryView extends StatelessWidget {
   }
 }
 
-/// Reto 4: selector de filtro. `BlocSelector` lo reconstruye solo cuando
-/// cambia el filtro, no cuando cambia el saldo o se guarda un movimiento.
+/// Sesión 6 · Reto 2: buscador + `ChoiceChip` por tipo. `BlocSelector`
+/// reconstruye los chips solo cuando cambia el filtro, no cuando cambia el
+/// saldo o se guarda un movimiento.
 class _FilterBar extends StatelessWidget {
   const _FilterBar();
 
   @override
   Widget build(BuildContext context) {
-    return BlocSelector<MovementsBloc, MovementsState, MovementFilter>(
-      selector: (state) => switch (state) {
-        MovementsReady(:final filter) => filter,
-        _ => MovementFilter.all,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SearchField(),
+        const SizedBox(height: 8),
+        BlocSelector<MovementsBloc, MovementsState, MovementFilter>(
+          selector: (state) => switch (state) {
+            MovementsReady(:final filter) => filter,
+            _ => MovementFilter.all,
+          },
+          builder: (context, filter) => Wrap(
+            spacing: 8,
+            children: [
+              for (final option in MovementFilter.values)
+                ChoiceChip(
+                  key: Key('filter_${option.name}'),
+                  label: Text(switch (option) {
+                    MovementFilter.all => 'Todos',
+                    MovementFilter.income => 'Ingresos',
+                    MovementFilter.expense => 'Egresos',
+                  }),
+                  tooltip: switch (option) {
+                    MovementFilter.all => 'Mostrar todos los movimientos',
+                    MovementFilter.income => 'Mostrar solo ingresos',
+                    MovementFilter.expense => 'Mostrar solo egresos',
+                  },
+                  selected: filter == option,
+                  onSelected: (_) => context.read<MovementsBloc>().add(
+                    MovementsFilterChanged(option),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Reto 2 (S6): campo de búsqueda. Guarda su propio controlador para no
+/// perder el cursor al reconstruirse; si el bloc limpia la búsqueda
+/// («Limpiar filtros» o un error), el campo se sincroniza.
+class _SearchField extends StatefulWidget {
+  const _SearchField();
+
+  @override
+  State<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<_SearchField> {
+  late final TextEditingController _controller = TextEditingController(
+    text: _queryOf(context.read<MovementsBloc>().state),
+  );
+
+  static String _queryOf(MovementsState state) => switch (state) {
+    MovementsReady(:final query) => query,
+    _ => '',
+  };
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _changed(String value) {
+    setState(() {}); // muestra u oculta el botón de borrar
+    context.read<MovementsBloc>().add(MovementsSearchChanged(value));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<MovementsBloc, MovementsState>(
+      listenWhen: (previous, current) =>
+          _queryOf(previous) != _queryOf(current),
+      listener: (context, state) {
+        final query = _queryOf(state);
+        if (_controller.text != query) {
+          setState(() => _controller.text = query);
+        }
       },
-      builder: (context, filter) => SizedBox(
-        width: double.infinity,
-        child: SegmentedButton<MovementFilter>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(
-              value: MovementFilter.all,
-              label: Text('Todos'),
-              tooltip: 'Mostrar todos los movimientos',
-            ),
-            ButtonSegment(
-              value: MovementFilter.income,
-              label: Text('Ingresos'),
-              tooltip: 'Mostrar solo ingresos',
-            ),
-            ButtonSegment(
-              value: MovementFilter.expense,
-              label: Text('Egresos'),
-              tooltip: 'Mostrar solo egresos',
-            ),
-          ],
-          selected: {filter},
-          onSelectionChanged: (selection) => context
-              .read<MovementsBloc>()
-              .add(MovementsFilterChanged(selection.first)),
+      child: TextField(
+        key: const Key('movement_search'),
+        controller: _controller,
+        onChanged: _changed,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Buscar por título o categoría',
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: _controller.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Borrar búsqueda',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () {
+                    _controller.clear();
+                    _changed('');
+                  },
+                ),
+          border: const OutlineInputBorder(),
+          isDense: true,
         ),
       ),
     );
@@ -574,10 +646,31 @@ class _MovementList extends StatelessWidget {
         _ => const <Movement>[],
       },
       builder: (context, movements) {
+        // Reto 2 (S6): sin coincidencias no es el estado vacío de la
+        // billetera (ese se muestra arriba, sin buscador): se explica y se
+        // ofrece limpiar.
         if (movements.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: Text('No hay movimientos de este tipo.')),
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Column(
+              children: [
+                const Text(
+                  'No hay movimientos que coincidan con la búsqueda o el '
+                  'filtro.',
+                  key: Key('no_matches'),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  key: const Key('clear_filters'),
+                  onPressed: () => context.read<MovementsBloc>()
+                    ..add(const MovementsFilterChanged(MovementFilter.all))
+                    ..add(const MovementsSearchChanged('')),
+                  icon: const Icon(Icons.filter_alt_off_outlined),
+                  label: const Text('Limpiar filtros'),
+                ),
+              ],
+            ),
           );
         }
         // Sesión 6: ListView.builder construye solo las filas visibles.

@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 159 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +9 del taller y +4 del Reto 1) |
+| `flutter test` | 165 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +9 del taller y +10 de los Retos 1 y 2) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -131,6 +131,30 @@ rollback cubre el caso en que el servidor lo rechace (por ejemplo, una regla).
 Pruebas: `test/s6_reto1_optimista_test.dart` (4): emisión optimista y
 confirmación, **rollback** al resumen anterior, `isSyncing` en la igualdad y
 una prueba de widget en la que, tras el fallo, la fila vuelve a `- S/ 48.00`.
+
+### Reto 2 · Búsqueda y filtro
+
+- Un `TextField` busca en **título o categoría**, sin distinguir mayúsculas ni
+  tildes (`normalizeSearch`). Tres `ChoiceChip` filtran por tipo (Todos,
+  Ingresos, Egresos).
+- `query` y `filter` viven en `MovementsReady` (estado de presentación):
+  `visibleMovements` aplica los dos; **el resumen y el saldo no cambian**. Se
+  conservan al agregar, editar o eliminar, y al llegar un `snapshot` nuevo.
+- **Estado vacío intacto.** Si la billetera no tiene movimientos se muestra el
+  estado vacío con su acción y el buscador no aparece. Si hay movimientos pero
+  ninguno coincide, se muestra «No hay movimientos que coincidan…» con
+  «Limpiar filtros».
+- **Índice.** La búsqueda y el filtro se hacen **en el cliente** sobre la
+  colección que ya entrega el stream, así que no hay consulta nueva ni índice.
+  Si el filtro por tipo se llevara a Firestore
+  (`where('type') + orderBy('date')`), usaría el índice compuesto
+  `transactions (type ASC, date DESC)` que ya está en `firestore.indexes.json`.
+  Firestore no busca texto dentro de un campo; para eso haría falta un
+  servicio de búsqueda externo.
+
+Pruebas: `test/s6_reto2_busqueda_test.dart` (6): título sin tildes, categoría,
+búsqueda + tipo, el saldo no cambia, buscador con «Limpiar filtros» (widget) y
+el filtro no rompe el estado vacío (widget).
 
 ### Lista de D3 (cierre)
 

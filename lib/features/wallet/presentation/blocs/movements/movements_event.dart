@@ -65,3 +65,13 @@ final class MovementsFilterChanged extends MovementsEvent {
   @override
   List<Object?> get props => [filter];
 }
+
+/// Sesión 6 · Reto 2: el usuario escribió en el buscador.
+final class MovementsSearchChanged extends MovementsEvent {
+  const MovementsSearchChanged(this.query);
+
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}

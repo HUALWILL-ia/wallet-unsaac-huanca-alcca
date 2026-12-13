@@ -24,6 +24,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     on<MovementUpdated>(_onUpdated);
     on<MovementsCleared>(_onCleared);
     on<MovementsFilterChanged>(_onFilterChanged);
+    on<MovementsSearchChanged>(_onSearchChanged);
   }
 
   final WalletRepository _repository;
@@ -54,7 +55,11 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     await emit.forEach<WalletSummary>(
       _repository.watchSummary(),
       // El filtro elegido se conserva cuando llega un resumen nuevo.
-      onData: (summary) => MovementsReady(summary, filter: _currentFilter),
+      onData: (summary) => MovementsReady(
+        summary,
+        filter: _currentFilter,
+        query: _currentQuery,
+      ),
       // Sin resumen previo: vista de error; con lista visible: se conserva.
       onError: (error, stackTrace) =>
           MovementsFailure(loadFailureMessage, summary: _visibleSummary),
@@ -76,7 +81,14 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     // muestra «Guardando…» y un fallo repetido vuelve a notificarse.
     final visible = _visibleSummary;
     if (visible != null) {
-      emit(MovementsReady(visible, isSaving: true, filter: _currentFilter));
+      emit(
+        MovementsReady(
+          visible,
+          isSaving: true,
+          filter: _currentFilter,
+          query: _currentQuery,
+        ),
+      );
     }
     await _execute(
       emit,
@@ -126,12 +138,19 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     }
     if (emit.isDone) return;
     emit(
-      MovementsReady(optimistic, isSyncing: true, filter: _currentFilter),
+      MovementsReady(
+        optimistic,
+        isSyncing: true,
+        filter: _currentFilter,
+        query: _currentQuery,
+      ),
     );
     try {
       final summary = await _repository.updateMovement(event.movement);
       if (emit.isDone) return;
-      emit(MovementsReady(summary, filter: _currentFilter));
+      emit(
+        MovementsReady(summary, filter: _currentFilter, query: _currentQuery),
+      );
     } on Exception {
       if (emit.isDone) return;
       // Rollback: vuelve el resumen anterior junto con el aviso del error.
@@ -169,6 +188,18 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     }
   }
 
+  /// Sesión 6 · Reto 2: la búsqueda, como el filtro, es una copia del
+  /// estado; no consulta el repositorio (se filtra en el cliente).
+  void _onSearchChanged(
+    MovementsSearchChanged event,
+    Emitter<MovementsState> emit,
+  ) {
+    final current = state;
+    if (current is MovementsReady) {
+      emit(current.copyWith(query: event.query));
+    }
+  }
+
   /// Patrón común de las escrituras: ejecutar, emitir el resumen o emitir un
   /// estado de error.
   ///
@@ -190,7 +221,9 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       final summary = await operation();
       if (emit.isDone) return;
       // Reto 4: el filtro elegido se conserva al agregar, editar o eliminar.
-      emit(MovementsReady(summary, filter: _currentFilter));
+      emit(
+        MovementsReady(summary, filter: _currentFilter, query: _currentQuery),
+      );
     } on Exception {
       if (emit.isDone) return;
       emit(MovementsFailure(failureMessage, summary: _visibleSummary));
@@ -202,6 +235,12 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   MovementFilter get _currentFilter => switch (state) {
     MovementsReady(:final filter) => filter,
     _ => MovementFilter.all,
+  };
+
+  /// Reto 2 (S6): búsqueda activa; se conserva igual que el filtro.
+  String get _currentQuery => switch (state) {
+    MovementsReady(:final query) => query,
+    _ => '',
   };
 
   /// Reto 3: resumen que el usuario está viendo, si hay alguno. En la carga

@@ -36,6 +36,7 @@ final class MovementsReady extends MovementsState {
     this.isSaving = false,
     this.isSyncing = false,
     this.filter = MovementFilter.all,
+    this.query = '',
   });
 
   final WalletSummary summary;
@@ -51,9 +52,19 @@ final class MovementsReady extends MovementsState {
   /// Reto 4: tipo de movimientos visibles. No altera [summary] ni el saldo.
   final MovementFilter filter;
 
-  /// Reto 4: movimientos que pasan el filtro, en el orden original.
-  List<Movement> get visibleMovements =>
-      summary.movements.where(filter.matches).toList(growable: false);
+  /// Sesión 6 · Reto 2: texto de búsqueda (título o categoría). Como el
+  /// filtro, es estado de presentación: no altera [summary] ni el saldo.
+  final String query;
+
+  /// Movimientos que pasan el filtro por tipo y la búsqueda, en el orden
+  /// original.
+  List<Movement> get visibleMovements => summary.movements
+      .where((movement) => filter.matches(movement))
+      .where((movement) => matchesSearch(movement, query))
+      .toList(growable: false);
+
+  /// Reto 2: hay un filtro o una búsqueda activos.
+  bool get isFiltering => filter != MovementFilter.all || query.isNotEmpty;
 
   /// Copia inmutable con cambios: el estado nunca se modifica en sitio.
   MovementsReady copyWith({
@@ -61,19 +72,21 @@ final class MovementsReady extends MovementsState {
     bool? isSaving,
     bool? isSyncing,
     MovementFilter? filter,
+    String? query,
   }) {
     return MovementsReady(
       summary ?? this.summary,
       isSaving: isSaving ?? this.isSaving,
       isSyncing: isSyncing ?? this.isSyncing,
       filter: filter ?? this.filter,
+      query: query ?? this.query,
     );
   }
 
   /// `isSaving` y `filter` forman parte de la igualdad: si cambian, el estado
   /// es distinto y se emite.
   @override
-  List<Object?> get props => [summary, isSaving, isSyncing, filter];
+  List<Object?> get props => [summary, isSaving, isSyncing, filter, query];
 }
 
 /// La última operación falló; [message] es apto para mostrarse al usuario.
