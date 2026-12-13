@@ -89,6 +89,22 @@ class Movement extends Equatable {
     );
   }
 
+  /// Sesión 6 · Reto 3: copia restaurada (sin `deletedAt`), con el mismo `id`
+  /// y la misma auditoría.
+  Movement restored() {
+    return Movement(
+      id: id,
+      title: title,
+      category: category,
+      amount: amount,
+      type: type,
+      date: date,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      createdBy: createdBy,
+    );
+  }
+
   /// Todos los campos definen la identidad, incluida la fecha.
   ///
   /// Reto 3: la auditoría (`createdAt`, `updatedAt`, `createdBy`) queda

@@ -29,6 +29,10 @@ abstract interface class WalletRepository {
   /// Reto 2: la papelera, es decir, los movimientos con `deletedAt`.
   Future<List<Movement>> loadTrash();
 
+  /// Sesión 6 · Reto 3: saca un movimiento de la papelera (quita `deletedAt`).
+  /// Conserva el `id` y los datos; vuelve a aparecer en los resúmenes.
+  Future<WalletSummary> restore(String movementId);
+
   /// Registra un movimiento y devuelve el resumen resultante.
   Future<WalletSummary> addMovement(Movement movement);
 

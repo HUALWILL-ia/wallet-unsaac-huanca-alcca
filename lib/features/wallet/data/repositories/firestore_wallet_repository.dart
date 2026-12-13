@@ -118,6 +118,20 @@ class FirestoreWalletRepository implements WalletRepository {
     return loadSummary();
   }
 
+  /// Sesión 6 · Reto 3: `FieldValue.delete()` quita el campo `deletedAt`; el
+  /// documento conserva su id, sus datos y `createdAt`/`createdBy`. Las
+  /// reglas lo aceptan porque `deletedAt` es opcional y `updatedAt` es la
+  /// hora del servidor.
+  @override
+  Future<WalletSummary> restore(String movementId) async {
+    final uid = await _uid();
+    await _transactions(uid).doc(movementId).update({
+      'deletedAt': FieldValue.delete(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    return loadSummary();
+  }
+
   @override
   Future<List<Movement>> loadTrash() async {
     final uid = await _uid();

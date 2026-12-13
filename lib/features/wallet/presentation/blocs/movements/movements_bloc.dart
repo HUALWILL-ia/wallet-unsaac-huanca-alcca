@@ -25,6 +25,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     on<MovementsCleared>(_onCleared);
     on<MovementsFilterChanged>(_onFilterChanged);
     on<MovementsSearchChanged>(_onSearchChanged);
+    on<MovementRestored>(_onRestored);
   }
 
   final WalletRepository _repository;
@@ -39,6 +40,8 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   static const String clearFailureMessage = 'No se pudo vaciar el historial.';
   static const String updateFailureMessage =
       'No se pudo actualizar el movimiento.';
+  static const String restoreFailureMessage =
+      'No se pudo restaurar el movimiento.';
 
   /// Sesión 6: lectura reactiva. Emite `MovementsLoading` y se suscribe a
   /// `watchSummary()` con `emit.forEach`: cada emisión del repositorio (en
@@ -167,6 +170,19 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     if (index == -1) return null;
     final movements = [...summary.movements]..[index] = movement;
     return WalletSummary(movements: List<Movement>.unmodifiable(movements));
+  }
+
+  /// Sesión 6 · Reto 3: restaurar desde la papelera. Mismo patrón que las
+  /// demás escrituras; el stream trae de vuelta el movimiento.
+  Future<void> _onRestored(
+    MovementRestored event,
+    Emitter<MovementsState> emit,
+  ) {
+    return _execute(
+      emit,
+      restoreFailureMessage,
+      () => _repository.restore(event.movementId),
+    );
   }
 
   Future<void> _onCleared(

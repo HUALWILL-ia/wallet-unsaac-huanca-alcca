@@ -75,3 +75,13 @@ final class MovementsSearchChanged extends MovementsEvent {
   @override
   List<Object?> get props => [query];
 }
+
+/// Sesión 6 · Reto 3: pide sacar un movimiento de la papelera.
+final class MovementRestored extends MovementsEvent {
+  const MovementRestored(this.movementId);
+
+  final String movementId;
+
+  @override
+  List<Object?> get props => [movementId];
+}

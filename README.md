@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 165 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +9 del taller y +10 de los Retos 1 y 2) |
+| `flutter test` | 169 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +9 del taller y +14 de los tres retos) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -155,6 +155,28 @@ una prueba de widget en la que, tras el fallo, la fila vuelve a `- S/ 48.00`.
 Pruebas: `test/s6_reto2_busqueda_test.dart` (6): título sin tildes, categoría,
 búsqueda + tipo, el saldo no cambia, buscador con «Limpiar filtros» (widget) y
 el filtro no rompe el estado vacío (widget).
+
+### Reto 3 · Papelera y restauración
+
+Se apoya en el borrado lógico de la Sesión 5 (`deletedAt` y `softDelete`):
+
+- **Modelo y filtro.** `deletedAt` ya existía; `loadSummary`, `watchSummary` y
+  `watchMonth` solo entregan activos.
+- **Pantalla de papelera** en **Ajustes → Papelera** (`/settings/papelera`):
+  se reconstruye con `loadTrash()` (documentos con `deletedAt`, con su `id`
+  original) y muestra cuándo se eliminó cada uno.
+- **Restaurar.** `restore(id)` en el contrato; `MovementRestored` en el bloc.
+  En Firestore es `update({'deletedAt': FieldValue.delete(), 'updatedAt':
+  serverTimestamp})`: el documento conserva su `id`, sus datos y su
+  auditoría, y las reglas lo aceptan porque `deletedAt` es opcional. El
+  stream trae el movimiento de vuelta y la papelera vuelve a leerse.
+- Eliminar sigue pidiendo confirmación; el diálogo avisa que el movimiento
+  quedará en la papelera.
+
+Pruebas: `test/s6_reto3_papelera_test.dart` (4): ciclo eliminar–restaurar con
+el mismo `id` y en su posición, restaurar un activo o inexistente no cambia
+nada, `MovementRestored` en el bloc y el ciclo completo en la interfaz
+(eliminar → Ajustes → Papelera → Restaurar → Billetera).
 
 ### Lista de D3 (cierre)
 

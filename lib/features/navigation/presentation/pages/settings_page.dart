@@ -5,6 +5,7 @@ import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_state.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/trash_view.dart';
 
 /// Reto 3: secciones válidas de `/settings/:section`.
 ///
@@ -13,6 +14,8 @@ import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_state.d
 enum SettingsSection {
   tema('Tema', Icons.palette_outlined),
   privacidad('Privacidad', Icons.visibility_off_outlined),
+  // Sesión 6 · Reto 3: /settings/papelera.
+  papelera('Papelera', Icons.delete_outline_rounded),
   acerca('Acerca de', Icons.info_outline_rounded);
 
   const SettingsSection(this.label, this.icon);
@@ -81,6 +84,7 @@ class SettingsSectionPage extends StatelessWidget {
         null => _InvalidSection(section: section),
         SettingsSection.tema => const _ThemeSection(),
         SettingsSection.privacidad => const _PrivacySection(),
+        SettingsSection.papelera => const TrashView(),
         SettingsSection.acerca => const _AboutSection(),
       },
     );

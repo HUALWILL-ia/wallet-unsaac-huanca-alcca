@@ -84,6 +84,17 @@ class InMemoryWalletRepository implements WalletRepository {
     return _publish();
   }
 
+  /// Sesión 6 · Reto 3: vuelve a su posición original, con el mismo id.
+  @override
+  Future<WalletSummary> restore(String movementId) async {
+    await _simulateNetwork();
+    final index = _movements.indexWhere((item) => item.id == movementId);
+    if (index != -1 && _movements[index].isDeleted) {
+      _movements[index] = _movements[index].restored();
+    }
+    return _publish();
+  }
+
   @override
   Future<List<Movement>> loadTrash() async {
     await _simulateNetwork();
