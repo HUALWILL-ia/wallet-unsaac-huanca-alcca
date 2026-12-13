@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 155 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +9 del taller) |
+| `flutter test` | 159 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +9 del taller y +4 del Reto 1) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -110,6 +110,27 @@ Sesión 5, ahora con `:commit` y `REQUEST_TIME` para cumplir la auditoría):
 A crea un movimiento válido (permitido); B lee la colección de A, A crea un
 monto negativo y A crea un tipo desconocido (los tres `403
 PERMISSION_DENIED`).
+
+### Reto 1 · Actualización optimista
+
+Al guardar una edición, la lista cambia **de inmediato** y luego se confirma:
+
+1. Si hay una lista visible, el bloc emite `MovementsReady(optimista,
+   isSyncing: true)` con el movimiento ya reemplazado; la pantalla muestra
+   «Sincronizando cambios…».
+2. Envía `updateMovement` al repositorio.
+3. **Confirmado:** emite el resumen del repositorio (`isSyncing: false`).
+   **Falla:** *rollback*, emite `MovementsFailure` con el **resumen anterior**,
+   así la lista vuelve al dato real y el SnackBar avisa el error.
+
+`isSyncing` es parte de la igualdad del estado. Sin lista visible, o si el `id`
+no está en ella, se usa el flujo pesimista de la sesión. Con Firestore, la
+caché local también emite el cambio enseguida (compensación de latencia); el
+rollback cubre el caso en que el servidor lo rechace (por ejemplo, una regla).
+
+Pruebas: `test/s6_reto1_optimista_test.dart` (4): emisión optimista y
+confirmación, **rollback** al resumen anterior, `isSyncing` en la igualdad y
+una prueba de widget en la que, tras el fallo, la fila vuelve a `- S/ 48.00`.
 
 ### Lista de D3 (cierre)
 

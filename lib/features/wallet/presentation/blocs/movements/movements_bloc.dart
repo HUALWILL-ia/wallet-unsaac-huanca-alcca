@@ -1,5 +1,6 @@
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movement_filter.dart';
@@ -96,18 +97,57 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     );
   }
 
-  /// Reto 1: el saldo nuevo lo calcula `WalletSummary` (dominio) a partir
-  /// del resumen que devuelve el repositorio; ni el bloc ni la pantalla
-  /// recalculan totales.
+  /// Sesión 6 · Reto 1: actualización **optimista**.
+  ///
+  /// 1. Si hay una lista visible, se emite de inmediato con el movimiento ya
+  ///    reemplazado e `isSyncing: true` («Sincronizando…»).
+  /// 2. Se envía el cambio al repositorio.
+  /// 3. Si confirma, se emite el resumen del repositorio (`isSyncing` vuelve a
+  ///    `false`). Si falla, **rollback**: se emite `MovementsFailure` con el
+  ///    resumen ANTERIOR, así la interfaz nunca queda con un dato falso.
+  ///
+  /// Sin lista visible (o si el id no está en ella) no hay nada que adelantar
+  /// y se usa el flujo pesimista de siempre. El saldo optimista también lo
+  /// calcula `WalletSummary`, no la pantalla.
   Future<void> _onUpdated(
     MovementUpdated event,
     Emitter<MovementsState> emit,
-  ) {
-    return _execute(
-      emit,
-      updateFailureMessage,
-      () => _repository.updateMovement(event.movement),
+  ) async {
+    final previous = _visibleSummary;
+    final optimistic = previous == null
+        ? null
+        : _replaced(previous, event.movement);
+    if (previous == null || optimistic == null) {
+      return _execute(
+        emit,
+        updateFailureMessage,
+        () => _repository.updateMovement(event.movement),
+      );
+    }
+    if (emit.isDone) return;
+    emit(
+      MovementsReady(optimistic, isSyncing: true, filter: _currentFilter),
     );
+    try {
+      final summary = await _repository.updateMovement(event.movement);
+      if (emit.isDone) return;
+      emit(MovementsReady(summary, filter: _currentFilter));
+    } on Exception {
+      if (emit.isDone) return;
+      // Rollback: vuelve el resumen anterior junto con el aviso del error.
+      emit(MovementsFailure(updateFailureMessage, summary: previous));
+    }
+  }
+
+  /// Reto 1: copia del resumen con [movement] en la posición de su `id`, o
+  /// `null` si el id no está en la lista.
+  static WalletSummary? _replaced(WalletSummary summary, Movement movement) {
+    final index = summary.movements.indexWhere(
+      (item) => item.id == movement.id,
+    );
+    if (index == -1) return null;
+    final movements = [...summary.movements]..[index] = movement;
+    return WalletSummary(movements: List<Movement>.unmodifiable(movements));
   }
 
   Future<void> _onCleared(

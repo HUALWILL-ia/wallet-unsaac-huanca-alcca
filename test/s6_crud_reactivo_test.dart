@@ -100,9 +100,14 @@ void main() {
         bloc.add(MovementUpdated(_expense.copyWith(amount: 50)));
         await _flush();
       },
+      // Reto 1: con lista visible la edición es optimista (isSyncing).
       expect: () => [
         const MovementsLoading(),
         MovementsReady(_summary([_income, _expense])),
+        MovementsReady(
+          _summary([_income, _expense.copyWith(amount: 50)]),
+          isSyncing: true,
+        ),
         MovementsReady(_summary([_income, _expense.copyWith(amount: 50)])),
       ],
     );

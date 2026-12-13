@@ -144,11 +144,13 @@ class WalletHomePage extends StatelessWidget {
             onRetry: () =>
                 context.read<MovementsBloc>().add(const MovementsStarted()),
           ),
-          MovementsReady(:final summary, :final isSaving) => _SummaryView(
-            summary: summary,
-            isSaving: isSaving,
-            firebaseStatus: firebaseStatus,
-          ),
+          MovementsReady(:final summary, :final isSaving, :final isSyncing) =>
+            _SummaryView(
+              summary: summary,
+              isSaving: isSaving,
+              isSyncing: isSyncing,
+              firebaseStatus: firebaseStatus,
+            ),
         },
       ),
     );
@@ -161,6 +163,7 @@ bool _onlyFilterChanged(MovementsState previous, MovementsState current) {
       current is MovementsReady &&
       previous.summary == current.summary &&
       previous.isSaving == current.isSaving &&
+      previous.isSyncing == current.isSyncing &&
       previous.filter != current.filter;
 }
 
@@ -377,6 +380,7 @@ class _SummaryView extends StatelessWidget {
     required this.summary,
     required this.firebaseStatus,
     this.isSaving = false,
+    this.isSyncing = false,
   });
 
   final WalletSummary summary;
@@ -384,6 +388,9 @@ class _SummaryView extends StatelessWidget {
 
   /// Reto 2: muestra «Guardando…» sin ocultar la lista.
   final bool isSaving;
+
+  /// Sesión 6 · Reto 1: hay una edición optimista sin confirmar.
+  final bool isSyncing;
 
   @override
   Widget build(BuildContext context) {
@@ -457,6 +464,11 @@ class _SummaryView extends StatelessWidget {
           ),
           if (isSaving)
             const _SavingIndicator()
+          else if (isSyncing)
+            const _SavingIndicator(
+              key: Key('syncing_indicator'),
+              label: 'Sincronizando cambios…',
+            )
           else
             const SizedBox(height: 28),
           Row(
@@ -605,7 +617,10 @@ class _MovementList extends StatelessWidget {
 /// Reto 2: indicador lineal de guardado. `liveRegion` hace que TalkBack
 /// anuncie «Guardando…» sin que el usuario tenga que buscarlo.
 class _SavingIndicator extends StatelessWidget {
-  const _SavingIndicator();
+  const _SavingIndicator({super.key, this.label = 'Guardando…'});
+
+  /// Sesión 6 · Reto 1: el mismo indicador sirve para «Sincronizando…».
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -619,7 +634,7 @@ class _SavingIndicator extends StatelessWidget {
             const LinearProgressIndicator(),
             const SizedBox(height: 4),
             Text(
-              'Guardando…',
+              label,
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],

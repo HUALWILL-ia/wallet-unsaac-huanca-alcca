@@ -34,6 +34,7 @@ final class MovementsReady extends MovementsState {
   const MovementsReady(
     this.summary, {
     this.isSaving = false,
+    this.isSyncing = false,
     this.filter = MovementFilter.all,
   });
 
@@ -42,6 +43,10 @@ final class MovementsReady extends MovementsState {
   /// Reto 2: hay un alta en curso. La lista sigue visible y la interfaz
   /// muestra un indicador de guardado en lugar de una pantalla de carga.
   final bool isSaving;
+
+  /// Sesión 6 · Reto 1: la lista ya muestra una edición optimista que el
+  /// repositorio todavía no confirmó.
+  final bool isSyncing;
 
   /// Reto 4: tipo de movimientos visibles. No altera [summary] ni el saldo.
   final MovementFilter filter;
@@ -54,11 +59,13 @@ final class MovementsReady extends MovementsState {
   MovementsReady copyWith({
     WalletSummary? summary,
     bool? isSaving,
+    bool? isSyncing,
     MovementFilter? filter,
   }) {
     return MovementsReady(
       summary ?? this.summary,
       isSaving: isSaving ?? this.isSaving,
+      isSyncing: isSyncing ?? this.isSyncing,
       filter: filter ?? this.filter,
     );
   }
@@ -66,7 +73,7 @@ final class MovementsReady extends MovementsState {
   /// `isSaving` y `filter` forman parte de la igualdad: si cambian, el estado
   /// es distinto y se emite.
   @override
-  List<Object?> get props => [summary, isSaving, filter];
+  List<Object?> get props => [summary, isSaving, isSyncing, filter];
 }
 
 /// La última operación falló; [message] es apto para mostrarse al usuario.
