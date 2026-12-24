@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 216 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +10 del taller) |
+| `flutter test` | 222 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +10 del taller · R1: +6) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -97,6 +97,22 @@ MovementsBloc ─► WalletSummary ─► DashboardCalculator.build(type, from, 
 |---|---|
 | `test/dashboard_calculator_test.dart` (6) | Totales y saldo, categorías ordenadas, meses cronológicos entre años, filtro por tipo, rango con extremos y resumen vacío. |
 | `test/dashboard_page_test.dart` (4) | Indicadores y dos gráficas, filtro «Egresos», estado vacío y error con «Reintentar». |
+
+### Reto 1: saldo acumulado por día (LineChart)
+
+- **Dominio:** `BalanceSeriesCalculator.build(movimientos)` en
+  `dashboard/domain/entities/balance_series.dart` agrupa por día (sin hora),
+  ordena y acumula `signedAmount`. Devuelve `DailyBalance(day, net, balance)`.
+- **Mismo período:** recibe `DashboardCalculator.applyFilter(...)`, así la
+  línea respeta el tipo y las fechas del panel. Con «Egresos» la línea baja
+  desde 0. El saldo es **del período**, no el histórico: el subtítulo dice
+  «Cierre del período: S/ …».
+- **Presentación:** `BalanceLineChart` (tarjeta debajo de las barras), eje Y
+  que siempre incluye el cero, pocas etiquetas `dd/mm` en el eje X y estado
+  vacío «No hay datos para estos filtros.».
+- **Pruebas (6):** `test/s8_reto1_saldo_acumulado_test.dart` — orden y
+  acumulado con datos conocidos, varios movimientos del mismo día, filtro por
+  tipo, serie vacía, tarjeta con la línea y estado vacío.
 
 ### E3: avance del 50 %
 

@@ -62,6 +62,10 @@ void main() {
     testWidgets('sin movimientos muestra el estado vacío, no un error', (
       tester,
     ) async {
+      // Pantalla alta: las tres gráficas entran sin desplazarse.
+      tester.view.physicalSize = const Size(1080, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await _pumpDashboard(
         tester,
         repository: InMemoryWalletRepository(
@@ -76,7 +80,7 @@ void main() {
       );
       expect(
         find.text('No hay datos para estos filtros.', skipOffstage: false),
-        findsNWidgets(2),
+        findsNWidgets(3), // S8 · Reto 1: también la línea del saldo
       );
       expect(find.byKey(const Key('dashboard_error')), findsNothing);
     });

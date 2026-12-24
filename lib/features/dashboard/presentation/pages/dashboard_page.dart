@@ -2,7 +2,10 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/core/utils/money.dart';
+import 'package:wallet_unsaac/features/dashboard/domain/entities/balance_series.dart';
 import 'package:wallet_unsaac/features/dashboard/domain/entities/dashboard_data.dart';
+import 'package:wallet_unsaac/features/dashboard/presentation/widgets/balance_line_chart.dart';
+import 'package:wallet_unsaac/features/dashboard/presentation/widgets/dashboard_empty_chart.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
@@ -30,6 +33,7 @@ class _DashboardPageState extends State<DashboardPage> {
   WalletSummary? _lastSummary;
   DashboardFilter? _lastFilter;
   DashboardData? _lastData;
+  List<DailyBalance> _lastSeries = const [];
 
   DashboardData _dataFor(WalletSummary summary) {
     final cached = _lastData;
@@ -43,6 +47,15 @@ class _DashboardPageState extends State<DashboardPage> {
       type: _filter.type,
       from: _filter.from,
       to: _filter.to,
+    );
+    // Reto 1: la línea usa los mismos movimientos filtrados.
+    _lastSeries = BalanceSeriesCalculator.build(
+      DashboardCalculator.applyFilter(
+        summary,
+        type: _filter.type,
+        from: _filter.from,
+        to: _filter.to,
+      ),
     );
     _lastSummary = summary;
     _lastFilter = _filter;
@@ -98,8 +111,10 @@ class _DashboardPageState extends State<DashboardPage> {
         builder: (context, state) {
           final summary = _summaryOf(state);
           if (summary != null) {
+            final data = _dataFor(summary);
             return _DashboardView(
-              data: _dataFor(summary),
+              data: data,
+              series: _lastSeries,
               filter: _filter,
               onFilterChanged: (filter) => setState(() => _filter = filter),
               onPickRange: _pickRange,
@@ -161,12 +176,14 @@ class _DashboardError extends StatelessWidget {
 class _DashboardView extends StatelessWidget {
   const _DashboardView({
     required this.data,
+    required this.series,
     required this.filter,
     required this.onFilterChanged,
     required this.onPickRange,
   });
 
   final DashboardData data;
+  final List<DailyBalance> series;
   final DashboardFilter filter;
   final ValueChanged<DashboardFilter> onFilterChanged;
   final VoidCallback onPickRange;
@@ -239,9 +256,7 @@ class _DashboardView extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          '${data.movementCount} '
-          '${data.movementCount == 1 ? 'movimiento' : 'movimientos'} '
-          'en el período seleccionado',
+          '${data.movementCount} movimientos en el período seleccionado',
           key: const Key('dashboard_count'),
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
@@ -254,7 +269,7 @@ class _DashboardView extends StatelessWidget {
               child: _SummaryTile(
                 label: 'Ingresos',
                 value: MoneyFormat.soles(data.income),
-                color: incomeColor(theme),
+                color: scheme.primary,
               ),
             ),
             const SizedBox(width: 8),
@@ -280,6 +295,9 @@ class _DashboardView extends StatelessWidget {
         RepaintBoundary(child: _CategoryChart(data: data)),
         const SizedBox(height: 16),
         RepaintBoundary(child: _MonthlyChart(data: data)),
+        const SizedBox(height: 16),
+        // Reto 1: saldo acumulado por día.
+        RepaintBoundary(child: BalanceLineChart(series: series)),
       ],
     );
   }
@@ -330,16 +348,14 @@ class _CategoryChart extends StatelessWidget {
 
   final DashboardData data;
 
-  // Tonos distintos entre sí (no variaciones del mismo granate), para que
-  // sectores vecinos se distingan también en el tema oscuro.
   static const _palette = [
+    Color(0xFF7A1F2B),
     Color(0xFFB23B4C),
-    Color(0xFF3B82C4),
-    Color(0xFFE6A23C),
+    Color(0xFFE0706B),
+    Color(0xFF3B5BDB),
     Color(0xFF2B8A6E),
-    Color(0xFF8E6CC4),
-    Color(0xFFD9774B),
-    Color(0xFF7A8794),
+    Color(0xFFE6A23C),
+    Color(0xFF6B4E9B),
   ];
 
   @override
@@ -482,7 +498,7 @@ class _MonthlyChart extends StatelessWidget {
             const SizedBox(height: 4),
             Row(
               children: [
-                _LegendDot(color: incomeColor(theme), label: 'Ingresos'),
+                _LegendDot(color: scheme.primary, label: 'Ingresos'),
                 const SizedBox(width: 14),
                 _LegendDot(color: scheme.error, label: 'Egresos'),
               ],
@@ -563,7 +579,7 @@ class _MonthlyChart extends StatelessWidget {
                           barRods: [
                             BarChartRodData(
                               toY: data.byMonth[i].income,
-                              color: incomeColor(theme),
+                              color: scheme.primary,
                               width: 10,
                               borderRadius: BorderRadius.circular(3),
                             ),
@@ -608,35 +624,3 @@ class _LegendDot extends StatelessWidget {
     );
   }
 }
-
-/// Estado vacío de una gráfica: un filtro sin datos no es un error.
-class DashboardEmptyChart extends StatelessWidget {
-  const DashboardEmptyChart({super.key, required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
-      child: Column(
-        children: [
-          Icon(Icons.insights_outlined, color: scheme.onSurfaceVariant),
-          const SizedBox(height: 8),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Color de los ingresos: el mismo verde de la lista de movimientos. Así
-/// ingresos y egresos no se confunden aunque la semilla del tema sea rojiza.
-Color incomeColor(ThemeData theme) => theme.brightness == Brightness.dark
-    ? const Color(0xFF81C784)
-    : const Color(0xFF2E7D32);
