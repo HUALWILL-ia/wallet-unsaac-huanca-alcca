@@ -8,6 +8,7 @@ import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_state.d
 import 'package:wallet_unsaac/features/auth/presentation/pages/login_page.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/register_page.dart';
 import 'package:wallet_unsaac/features/auth/presentation/pages/splash_page.dart';
+import 'package:wallet_unsaac/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:wallet_unsaac/features/navigation/presentation/pages/profile_page.dart';
 import 'package:wallet_unsaac/features/navigation/presentation/pages/route_error_page.dart';
 import 'package:wallet_unsaac/features/navigation/presentation/pages/settings_page.dart';
@@ -133,6 +134,16 @@ class AppRouter {
                 name: AppRoutes.homeName,
                 builder: (context, state) =>
                     WalletHomePage(firebaseStatus: _firebaseStatus),
+              ),
+            ],
+          ),
+          // Sesión 8: rama del panel. Usa el mismo MovementsBloc.
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.dashboard,
+                name: AppRoutes.dashboardName,
+                builder: (context, state) => const DashboardPage(),
               ),
             ],
           ),

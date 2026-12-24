@@ -8,6 +8,9 @@ abstract final class AppRoutes {
   static const String register = '/register';
   static const String home = '/home';
   static const String profile = '/profile';
+
+  /// Sesión 8: pestaña «Panel» con indicadores y gráficas.
+  static const String dashboard = '/dashboard';
   static const String movementDetail = '/movement/:id';
 
   /// Reto 3: tercera rama del shell y su subruta con parámetro. La subruta
@@ -24,6 +27,7 @@ abstract final class AppRoutes {
   static const String registerName = 'register';
   static const String homeName = 'home';
   static const String profileName = 'profile';
+  static const String dashboardName = 'dashboard';
   static const String movementDetailName = 'movementDetail';
   static const String settingsName = 'settings';
   static const String settingsSectionName = 'settingsSection';
