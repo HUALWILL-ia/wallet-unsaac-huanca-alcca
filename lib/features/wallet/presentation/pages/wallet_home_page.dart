@@ -20,6 +20,7 @@ import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_state.d
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_form_sheet.dart';
+import 'package:wallet_unsaac/features/rates/presentation/widgets/rates_card.dart';
 import 'package:wallet_unsaac/features/weather/presentation/widgets/weather_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
@@ -502,6 +503,9 @@ class _SummaryView extends StatelessWidget {
           // Sesión 7: segunda fuente (Open-Meteo). Si falla, el saldo y los
           // movimientos de Firestore siguen funcionando.
           const WeatherCard(),
+          const SizedBox(height: 12),
+          // Reto 1: segunda fuente REST independiente.
+          const RatesCard(),
           const SizedBox(height: 12),
           FirebaseStatusCard(status: firebaseStatus),
           const SizedBox(height: 16),

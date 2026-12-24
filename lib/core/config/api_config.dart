@@ -14,6 +14,12 @@ abstract final class ApiConfig {
     'OPEN_METEO_API_KEY',
   );
 
+  /// Sesión 7 · Reto 1: tipo de cambio (ExchangeRate-API, acceso abierto).
+  static const String exchangeRateBaseUrl = String.fromEnvironment(
+    'EXCHANGE_RATE_BASE_URL',
+    defaultValue: 'https://open.er-api.com',
+  );
+
   static const double cuscoLatitude = -13.5318;
   static const double cuscoLongitude = -71.9675;
   static const String cuscoName = 'Cusco';

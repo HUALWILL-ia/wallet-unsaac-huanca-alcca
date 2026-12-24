@@ -18,6 +18,9 @@ import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_reposit
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
+import 'package:wallet_unsaac/features/rates/data/repositories/exchange_rate_repository.dart';
+import 'package:wallet_unsaac/features/rates/domain/repositories/rates_repository.dart';
+import 'package:wallet_unsaac/features/rates/presentation/blocs/rates/rates_bloc.dart';
 import 'package:wallet_unsaac/features/weather/data/repositories/open_meteo_weather_repository.dart';
 import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repository.dart';
 import 'package:wallet_unsaac/features/weather/presentation/blocs/weather/weather_bloc.dart';
@@ -40,6 +43,7 @@ import 'package:wallet_unsaac/features/weather/presentation/blocs/weather/weathe
 /// - `ThemeCubit`: modo y color del tema (Sesión 1, Retos 1 y 4).
 /// - `PrivacyCubit`: ocultar o mostrar importes (Sesión 1, Reto 2).
 /// - `WeatherBloc` (Sesión 7): clima externo, independiente de la billetera.
+/// - `RatesBloc` (Sesión 7 · Reto 1): tipo de cambio, segunda fuente REST.
 ///
 /// `BlocBuilder` escucha el `ThemeCubit` y reconstruye `MaterialApp` cuando
 /// cambia el modo claro/oscuro. Es el primer flujo evento → estado → interfaz
@@ -53,6 +57,7 @@ class WalletApp extends StatelessWidget {
     this.walletRepository,
     this.authRepository,
     this.weatherRepository,
+    this.ratesRepository,
   });
 
   final FirebaseStatus firebaseStatus;
@@ -77,6 +82,9 @@ class WalletApp extends StatelessWidget {
   /// es nulo se usa Open-Meteo. La red solo se usa al pulsar «Consultar».
   final WeatherRepository? weatherRepository;
 
+  /// Reto 1: doble del tipo de cambio para pruebas sin red.
+  final RatesRepository? ratesRepository;
+
   @override
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
@@ -92,6 +100,10 @@ class WalletApp extends StatelessWidget {
         // nunca pasa por WalletRepository.
         RepositoryProvider<WeatherRepository>(
           create: (_) => weatherRepository ?? OpenMeteoWeatherRepository(),
+        ),
+        // Reto 1: segunda fuente REST con su propio contrato.
+        RepositoryProvider<RatesRepository>(
+          create: (_) => ratesRepository ?? ExchangeRateRepository(),
         ),
         RepositoryProvider<AuthRepository>(
           create: (_) =>
@@ -132,6 +144,11 @@ class WalletApp extends StatelessWidget {
           BlocProvider<WeatherBloc>(
             create: (context) =>
                 WeatherBloc(repository: context.read<WeatherRepository>()),
+          ),
+          // Reto 1: tipo de cambio, también empieza sin red.
+          BlocProvider<RatesBloc>(
+            create: (context) =>
+                RatesBloc(repository: context.read<RatesRepository>()),
           ),
         ],
         child: _WalletView(firebaseStatus: firebaseStatus),

@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 185 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +16 del taller) |
+| `flutter test` | 193 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +16 del taller · R1: +8) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -115,6 +115,27 @@ Al volver a la URL correcta, «Reintentar» trae el clima.
 - [x] Pruebas de repositorio, bloc y tarjeta.
 - [x] `flutter analyze` y pruebas en verde.
 - [x] README y evidencias.
+
+### Reto 1: segunda fuente REST (tipo de cambio)
+
+- **Origen:** ExchangeRate-API, *Open Access* —
+  `GET https://open.er-api.com/v6/latest/USD`, sin clave. Se actualiza una
+  vez al día.
+- **Licencia y términos:** uso libre con **atribución obligatoria**; la
+  tarjeta muestra «Rates By Exchange Rate API» (https://www.exchangerate-api.com).
+  Abusar del acceso abierto devuelve **HTTP 429**, que se informa y no se
+  reintenta.
+- **Capas propias:** `ExchangeRate` (entidad), `RatesRepository` (contrato),
+  `ExchangeRateMapper` (JSON → dominio; traduce `result: "error"` y
+  `error-type`), `ExchangeRateRepository` (HTTP con timeout y un reintento
+  para red/timeout/5xx), `RatesBloc` y `RatesCard` («Consultar tipo de
+  cambio» → «1 USD = S/ x.xxx»).
+- **No rompe la primera fuente ni el CRUD:** cada fuente tiene su contrato,
+  su bloc y su tarjeta; un error del tipo de cambio no cambia el estado del
+  clima ni del `MovementsBloc`.
+- **Pruebas (8):** `test/s7_reto1_tipo_cambio_test.dart` con `MockClient`
+  (200, 429 sin reintento, 503→200, JSON sin PEN, `unsupported-code`), bloc
+  (éxito, error + reintento) y tarjeta con la atribución.
 
 ## Sesión 6: CRUD reactivo y estados de interfaz (cierre de D3)
 
