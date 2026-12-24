@@ -22,6 +22,8 @@ import 'package:wallet_unsaac/features/rates/data/repositories/exchange_rate_rep
 import 'package:wallet_unsaac/features/rates/domain/repositories/rates_repository.dart';
 import 'package:wallet_unsaac/features/rates/presentation/blocs/rates/rates_bloc.dart';
 import 'package:wallet_unsaac/features/weather/data/repositories/open_meteo_weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/data/weather_cache_store.dart';
+import 'package:wallet_unsaac/features/weather/domain/repositories/weather_cache.dart';
 import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repository.dart';
 import 'package:wallet_unsaac/features/weather/presentation/blocs/weather/weather_bloc.dart';
 
@@ -58,6 +60,7 @@ class WalletApp extends StatelessWidget {
     this.authRepository,
     this.weatherRepository,
     this.ratesRepository,
+    this.weatherCache,
   });
 
   final FirebaseStatus firebaseStatus;
@@ -84,6 +87,9 @@ class WalletApp extends StatelessWidget {
 
   /// Reto 1: doble del tipo de cambio para pruebas sin red.
   final RatesRepository? ratesRepository;
+
+  /// Reto 2: caché del último clima. Por defecto, `shared_preferences`.
+  final WeatherCache? weatherCache;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +149,11 @@ class WalletApp extends StatelessWidget {
           // Sesión 7: clima externo. Empieza en WeatherInitial, sin red.
           BlocProvider<WeatherBloc>(
             create: (context) =>
-                WeatherBloc(repository: context.read<WeatherRepository>()),
+                WeatherBloc(
+                  repository: context.read<WeatherRepository>(),
+                  // Reto 2: si la red falla, se muestra el último dato.
+                  cache: weatherCache ?? SharedPrefsWeatherCache(),
+                ),
           ),
           // Reto 1: tipo de cambio, también empieza sin red.
           BlocProvider<RatesBloc>(

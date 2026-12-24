@@ -70,10 +70,13 @@ class WeatherCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  WeatherReady(:final weather) => _ReadyWeather(
-                    weather: weather,
+                  WeatherReady ready => _ReadyWeather(
+                    state: ready,
                     onRefresh: () =>
                         context.read<WeatherBloc>().add(const WeatherRequested()),
+                    onRetry: () => context.read<WeatherBloc>().add(
+                      const WeatherRetryRequested(),
+                    ),
                   ),
                   WeatherFailure(:final message) => _FailureWeather(
                     message: message,
@@ -115,7 +118,84 @@ class _InitialWeather extends StatelessWidget {
 }
 
 class _ReadyWeather extends StatelessWidget {
-  const _ReadyWeather({required this.weather, required this.onRefresh});
+  const _ReadyWeather({
+    required this.state,
+    required this.onRefresh,
+    required this.onRetry,
+  });
+
+  final WeatherReady state;
+  final VoidCallback onRefresh;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final staleSince = state.staleSince;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Reto 2: marca visible para distinguir dato actual de caché.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: staleSince == null
+              ? Chip(
+                  key: const Key('weather_fresh'),
+                  avatar: Icon(
+                    Icons.wifi_rounded,
+                    size: 16,
+                    color: scheme.primary,
+                  ),
+                  label: const Text('Actual'),
+                  visualDensity: VisualDensity.compact,
+                )
+              : Chip(
+                  key: const Key('weather_stale'),
+                  avatar: Icon(
+                    Icons.history_rounded,
+                    size: 16,
+                    color: scheme.onErrorContainer,
+                  ),
+                  label: const Text('Desactualizado'),
+                  backgroundColor: scheme.errorContainer,
+                  labelStyle: TextStyle(color: scheme.onErrorContainer),
+                  visualDensity: VisualDensity.compact,
+                ),
+        ),
+        const SizedBox(height: 8),
+        _WeatherValues(weather: state.weather, onRefresh: onRefresh),
+        if (staleSince != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Último dato guardado el ${_format(staleSince)}. '
+            '${state.notice ?? ''}',
+            key: const Key('weather_stale_notice'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            key: const Key('weather_retry'),
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Reintentar'),
+          ),
+        ],
+      ],
+    );
+  }
+
+  static String _format(DateTime date) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(date.day)}/${two(date.month)}/${date.year} '
+        '${two(date.hour)}:${two(date.minute)}';
+  }
+}
+
+class _WeatherValues extends StatelessWidget {
+  const _WeatherValues({required this.weather, required this.onRefresh});
 
   final Weather weather;
   final VoidCallback onRefresh;

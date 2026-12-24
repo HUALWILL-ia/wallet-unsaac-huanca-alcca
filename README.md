@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 193 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +16 del taller · R1: +8) |
+| `flutter test` | 200 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +16 del taller · R1: +8 · R2: +7) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -136,6 +136,29 @@ Al volver a la URL correcta, «Reintentar» trae el clima.
 - **Pruebas (8):** `test/s7_reto1_tipo_cambio_test.dart` con `MockClient`
   (200, 429 sin reintento, 503→200, JSON sin PEN, `unsupported-code`), bloc
   (éxito, error + reintento) y tarjeta con la atribución.
+
+### Reto 2: caché de la última respuesta
+
+- **Dónde:** `WeatherCache` (contrato), `SharedPrefsWeatherCache` (persistente,
+  clave `wallet.weather_cache`) e `InMemoryWeatherCache` (pruebas).
+- **Flujo:** cada éxito guarda el clima con su fecha. Si la red falla y hay
+  dato guardado, el `WeatherBloc` emite `WeatherReady(staleSince, notice)`;
+  si no hay nada guardado, emite el error de siempre.
+- **Cómo se distingue:** dato en vivo → chip **«Actual»**; dato de caché →
+  chip **«Desactualizado»**, texto «Último dato guardado el dd/mm/aaaa hh:mm»
+  con el motivo y botón **«Reintentar»**.
+- **Fallos de la caché:** un valor corrupto se ignora (`null`) y un error al
+  escribir no convierte un éxito en error.
+- **Por qué no se guarda la API key:** la caché solo guarda datos de dominio
+  ya validados. `shared_preferences` es texto plano en el dispositivo (XML en
+  Android) y cualquiera con acceso al teléfono o a un respaldo podría leerlo;
+  además la clave no es un dato del usuario sino una configuración de
+  compilación que llega por `--dart-define`. Guardarla la copiaría a un lugar
+  sin protección y haría inútil rotarla. Una prueba verifica que el valor
+  guardado no contiene «http» ni «key».
+- **Pruebas (7):** `test/s7_reto2_cache_test.dart` — bloc sin red con y sin
+  caché, éxito que guarda y fallo que recupera, ida y vuelta en
+  `SharedPreferences`, valor corrupto y tarjeta «Desactualizado» → «Actual».
 
 ## Sesión 6: CRUD reactivo y estados de interfaz (cierre de D3)
 
