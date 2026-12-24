@@ -1,4 +1,4 @@
-# Wallet UNSAAC — Sesiones 2 a 7: flujo BLoC, autenticación, navegación protegida, Firestore, CRUD reactivo y APIs REST (D1 a D4)
+# Wallet UNSAAC — Sesiones 2 a 8: flujo BLoC, autenticación, navegación protegida, Firestore, CRUD reactivo, APIs REST y panel con gráficas (D1 a D4)
 
 Aplicativo de finanzas personales del curso **Desarrollo de Software II
 (IF616BIN)**, Escuela Profesional de Ingeniería Informática y de Sistemas,
@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 206 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +16 del taller · R1: +8 · R2: +6 · R3: +7) |
+| `flutter test` | 216 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +10 del taller) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -26,6 +26,92 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 > de la Sesión 1) se retiraron porque el `MovementsBloc` asumió esa
 > responsabilidad; su comportamiento (carga, error, reintento) quedó cubierto
 > por las pruebas nuevas.
+
+## Sesión 8: panel, gráficas y avance del proyecto (D4 y E3)
+
+Nueva pestaña **«Panel»** (`/dashboard`) en el `StatefulShellRoute`:
+Billetera · Panel · Perfil · Ajustes. Muestra ingresos, egresos y saldo del
+período, un gráfico circular por categoría y un gráfico de barras por mes, con
+filtros por tipo y rango de fechas. Dependencia nueva: `fl_chart ^1.3.0`
+(única librería de gráficas).
+
+Las capturas del panel están en el informe de la Sesión 8.
+
+### Cálculo y filtros
+
+```
+MovementsBloc ─► WalletSummary ─► DashboardCalculator.build(type, from, to) ─► DashboardData ─► widgets
+ (Firestore)      (S5–S6)          filtra → suma → agrupa → ordena              (indicadores y series)
+```
+
+- `lib/features/dashboard/domain/entities/dashboard_data.dart`:
+  `CategoryTotal`, `MonthlyTotal`, `DashboardData`, `DashboardFilter` y
+  `DashboardCalculator`. No importa `fl_chart`, `flutter/material` ni
+  Firestore.
+- **Se filtra antes de agregar**: con «Egresos», los ingresos valen 0 y las
+  categorías solo tienen egresos. El rango incluye los extremos (el «hasta»
+  se toma hasta las 23:59:59).
+- **El saldo es del período filtrado**, no el histórico: el botón de fechas
+  muestra el período («Todo el período» o `dd/mm/aaaa – dd/mm/aaaa`) y el
+  contador indica cuántos movimientos entran.
+- El panel observa el mismo `MovementsBloc`: no crea otra fuente de datos.
+  Si una escritura falla (`MovementsFailure` con resumen), el panel sigue
+  mostrando el último resumen conocido.
+
+### Decisiones de las gráficas
+
+| Gráfica | Decisión | Motivo |
+|---|---|---|
+| Circular | Categorías de mayor a menor; porcentaje solo si el sector es ≥ 8 %; leyenda con nombre y monto | Partes de un todo sin etiquetas superpuestas. |
+| Circular | Paleta de 7 colores derivada del granate de la marca | Pocos colores y con significado; sin 3D. |
+| Barras | Dos barras por mes (ingresos `primary`, egresos `error`), leyenda | Comparar magnitudes en el tiempo. |
+| Barras | `minY: 0` y `maxY` con 25 % de margen; grilla horizontal suave | Un eje truncado exagera diferencias. |
+| Ambas | «No hay datos para estos filtros.» | Un filtro sin datos no es un error. |
+
+### Estados
+
+| Estado del `MovementsBloc` | Panel |
+|---|---|
+| `MovementsInitial` / `MovementsLoading` | Indicador de carga |
+| `MovementsFailure` sin resumen | Icono, mensaje y «Reintentar» (`MovementsStarted`) |
+| `MovementsReady` / `MovementsFailure` con resumen | Indicadores y gráficas |
+| Filtro sin movimientos | S/ 0.00, contador 0 y estado vacío en las gráficas |
+
+### Rendimiento
+
+- **Memoria del cálculo**: `_DashboardPageState` guarda el último resumen, el
+  último filtro y su `DashboardData`; si no cambiaron, no recalcula.
+- **`buildWhen`**: el `BlocBuilder` del panel solo reconstruye si cambia el
+  tipo de estado o el resumen (no por `isSaving` ni por el filtro de la
+  billetera).
+- Las gráficas reciben `DashboardData` ya agregado, no la lista de
+  movimientos, y cada una va en un `RepaintBoundary`.
+- Medición: `flutter run --profile` y DevTools → *Performance*. Con los datos
+  del curso (decenas de movimientos) el cálculo es lineal y no aparece en la
+  traza; por eso no se agregó caché persistente ni *isolates* («medir antes de
+  optimizar»).
+
+### Pruebas (10 nuevas)
+
+| Archivo | Qué verifica |
+|---|---|
+| `test/dashboard_calculator_test.dart` (6) | Totales y saldo, categorías ordenadas, meses cronológicos entre años, filtro por tipo, rango con extremos y resumen vacío. |
+| `test/dashboard_page_test.dart` (4) | Indicadores y dos gráficas, filtro «Egresos», estado vacío y error con «Reintentar». |
+
+### E3: avance del 50 %
+
+Guion de 5 minutos: problema y usuario (30 s) · flujo en vivo: iniciar sesión,
+registrar un movimiento y verlo en el panel (2 min) · arquitectura y datos
+(1 min) · pruebas y evidencias (45 s) · brechas y plan (45 s).
+
+**Brechas y plan de cierre**
+
+| Brecha | Plan |
+|---|---|
+| Sin pruebas de integración en dispositivo | S9: `integration_test` del flujo principal. |
+| Rendimiento medido solo con datos pequeños | S9: perfilar con cientos de movimientos. |
+| Clave del servicio autenticado en el APK | Mover la llamada a un backend propio si se publica. |
+| Textos del selector de fechas en inglés | Agregar `flutter_localizations` con `es`. |
 
 ## Sesión 7: APIs REST y manejo de errores (base de D4)
 

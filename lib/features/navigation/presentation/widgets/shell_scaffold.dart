@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 
 /// Contenedor con navegación inferior para las rutas privadas.
 ///
-/// `StatefulNavigationShell` conserva el estado de cada rama (billetera y
-/// perfil) cuando se cambia de pestaña.
+/// `StatefulNavigationShell` conserva el estado de cada rama (billetera,
+/// panel, perfil y ajustes) cuando se cambia de pestaña.
 class ShellScaffold extends StatelessWidget {
   const ShellScaffold({super.key, required this.navigationShell});
 
@@ -26,6 +26,12 @@ class ShellScaffold extends StatelessWidget {
             icon: Icon(Icons.account_balance_wallet_outlined),
             selectedIcon: Icon(Icons.account_balance_wallet_rounded),
             label: 'Billetera',
+          ),
+          // Sesión 8: indicadores y gráficas.
+          NavigationDestination(
+            icon: Icon(Icons.insights_outlined),
+            selectedIcon: Icon(Icons.insights_rounded),
+            label: 'Panel',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline_rounded),
