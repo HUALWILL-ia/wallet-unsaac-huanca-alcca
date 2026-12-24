@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 228 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +10 del taller · R1: +6 · R2: +6) |
+| `flutter test` | 234 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +10 del taller · R1: +6 · R2: +6 · R3: +6) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -132,6 +132,58 @@ MovementsBloc ─► WalletSummary ─► DashboardCalculator.build(type, from, 
 - **Pruebas (6):** `test/s8_reto2_mes_anterior_test.dart` — subida de 25 %,
   bajada, división por cero, dos meses en cero, cambio de año y tarjeta en el
   panel con reloj inyectado (`DashboardPage(clock: ...)`).
+
+### Reto 3: exportar el resumen a CSV
+
+- **Formato:** `CategoryCsv.build(data)` en `dashboard/domain/category_csv.dart`
+  genera `categoria,movimientos,total`, una fila por categoría en el orden del
+  panel y una fila `TOTAL`. Sigue RFC 4180: separador `,`, decimal `.` sin
+  separador de miles (`1200.00`), fin de línea `\r\n`, y comillas dobles
+  cuando el campo tiene coma, comillas o salto de línea.
+- **Inyección de fórmulas:** un campo que empieza con `=`, `+`, `-`, `@`,
+  tabulador o retorno de carro se antepone con `'`, para que Excel o Google
+  Sheets no lo ejecuten como fórmula (las categorías las escribe el usuario).
+- **Respeta los filtros:** exporta el `DashboardData` del período y tipo
+  activos, es decir, lo mismo que muestra el gráfico circular.
+- **Cómo se comparte:** botón «Copiar resumen CSV» en la tarjeta de
+  categorías → `Clipboard.setData` y aviso «Resumen copiado como CSV (n
+  categorías).». Se eligió el portapapeles en lugar de `share_plus` para no
+  agregar una dependencia nativa; el usuario lo pega en una hoja de cálculo,
+  un correo o un chat. Sin datos, avisa «No hay datos para exportar.».
+- **Qué no se exporta y por qué:** ni el `id` de los documentos, ni el `uid`
+  o `createdBy`, ni el correo, ni las fechas de auditoría (`createdAt`,
+  `updatedAt`, `deletedAt`), ni los títulos de los movimientos ni fechas
+  exactas. Un CSV sale de la app y de las reglas de Firestore: puede terminar
+  en un chat o en una nube ajena. Los identificadores y el `uid` permitirían
+  relacionar el archivo con la cuenta, y los títulos pueden contener datos
+  personales («Pago a Juan», «Clínica …»). Para un resumen bastan los
+  agregados por categoría.
+- **Pruebas (6):** `test/s8_reto3_csv_test.dart` — encabezado, orden y total;
+  escape de comas, comillas y saltos de línea; inyección de fórmulas; que no
+  salgan títulos, identificadores ni fechas; CSV vacío; y botón que copia al
+  portapapeles y avisa.
+
+### Listas de D4 y E3
+
+| D4 | Estado |
+|---|---|
+| Servicio externo integrado (S7) | ✔ Open-Meteo y ExchangeRate-API |
+| Panel con indicadores | ✔ Ingresos, egresos, saldo y contador |
+| Gráficas de categoría y mes | ✔ Circular y barras (más línea del Reto 1) |
+| Filtros por tipo y fecha | ✔ ChoiceChip y `showDateRangePicker` |
+| Estado vacío y de error | ✔ Pruebas de widget |
+| Pruebas de cálculo y widget | ✔ 28 pruebas de la sesión |
+| `flutter analyze` y pruebas en verde | ✔ |
+| README y evidencias | ✔ Esta sección e informe |
+
+| E3 | Estado |
+|---|---|
+| Demo funcional de 5 minutos | Guion abajo; se ensaya con cronómetro |
+| Problema, usuario y ODS | Lo define cada grupo para su proyecto integrador; en Wallet UNSAAC, el estudiante que controla sus gastos |
+| Arquitectura | Capas por *feature*, BLoC, repositorios |
+| Datos y reglas | Firestore por usuario con reglas validadas (S5) |
+| Pruebas y evidencias | 234 pruebas e informes por sesión |
+| Brechas y plan de cierre | Tabla de brechas |
 
 ### E3: avance del 50 %
 

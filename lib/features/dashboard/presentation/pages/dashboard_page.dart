@@ -1,7 +1,9 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/core/utils/money.dart';
+import 'package:wallet_unsaac/features/dashboard/domain/category_csv.dart';
 import 'package:wallet_unsaac/features/dashboard/domain/entities/balance_series.dart';
 import 'package:wallet_unsaac/features/dashboard/domain/entities/dashboard_data.dart';
 import 'package:wallet_unsaac/features/dashboard/domain/entities/month_comparison.dart';
@@ -369,6 +371,26 @@ class _CategoryChart extends StatelessWidget {
 
   final DashboardData data;
 
+  /// Reto 3: copia el CSV al portapapeles. Sin dependencias nuevas: el
+  /// usuario lo pega en una hoja de cálculo, un correo o un chat.
+  Future<void> _copyCsv(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (data.byCategory.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No hay datos para exportar.')),
+      );
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: CategoryCsv.build(data)));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Resumen copiado como CSV (${data.byCategory.length} categorías).',
+        ),
+      ),
+    );
+  }
+
   static const _palette = [
     Color(0xFF7A1F2B),
     Color(0xFFB23B4C),
@@ -392,11 +414,24 @@ class _CategoryChart extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Distribución por categoría',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Distribución por categoría',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                // Reto 3: exportar el resumen por categoría como CSV.
+                IconButton(
+                  key: const Key('dashboard_export_csv'),
+                  tooltip: 'Copiar resumen CSV',
+                  onPressed: () => _copyCsv(context),
+                  icon: const Icon(Icons.content_copy_rounded),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(
