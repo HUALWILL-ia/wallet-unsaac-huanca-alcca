@@ -1,4 +1,4 @@
-# Wallet UNSAAC — Sesiones 2 a 6: flujo BLoC, autenticación, navegación protegida, Firestore y CRUD reactivo (D1, D2 y D3)
+# Wallet UNSAAC — Sesiones 2 a 7: flujo BLoC, autenticación, navegación protegida, Firestore, CRUD reactivo y APIs REST (D1 a D4)
 
 Aplicativo de finanzas personales del curso **Desarrollo de Software II
 (IF616BIN)**, Escuela Profesional de Ingeniería Informática y de Sistemas,
@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 169 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +9 del taller y +14 de los tres retos) |
+| `flutter test` | 206 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +16 del taller · R1: +8 · R2: +6 · R3: +7) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -26,6 +26,186 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 > de la Sesión 1) se retiraron porque el `MovementsBloc` asumió esa
 > responsabilidad; su comportamiento (carga, error, reintento) quedó cubierto
 > por las pruebas nuevas.
+
+## Sesión 7: APIs REST y manejo de errores (base de D4)
+
+El panel consume una API REST pública, **Open-Meteo**, y muestra el clima de
+Cusco en una tarjeta con estados de carga, éxito y error.
+
+### Servicio
+
+- **Origen:** Open-Meteo (`https://open-meteo.com`), sin clave para uso no
+  comercial; datos bajo licencia CC BY 4.0.
+- **Petición:** `GET {OPEN_METEO_BASE_URL}/v1/forecast?latitude=-13.5318&longitude=-71.9675&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=America/Lima`
+  con `Accept: application/json`. La `Uri` se arma con `Uri.replace`, nunca
+  concatenando cadenas.
+- **Timeout:** 8 s por intento (`.timeout`).
+
+### Capas
+
+```
+Open-Meteo ─HTTP─► OpenMeteoWeatherRepository ─► WeatherBloc ─► WeatherCard
+                    (Uri, timeout, reintentos,    (Loading /      (botón, carga,
+                     códigos HTTP, mapper JSON)    Ready/Failure)  clima, error)
+Firestore ───────► FirestoreWalletRepository ──► MovementsBloc ─► saldo y lista
+```
+
+Las dos fuentes son **independientes**: el JSON del clima no pasa por
+`WalletRepository`. Si Open-Meteo falla, el saldo y el CRUD siguen operativos.
+El dominio (`Weather`, `WeatherException`, `WeatherRepository`) no importa
+`http` ni `dart:convert`.
+
+### Errores y mensajes
+
+| Situación | Motivo | Mensaje | ¿Reintento automático? |
+|---|---|---|---|
+| Sin red (`SocketException`, `ClientException`) | `network` | Sin conexión. Revisa tu red e inténtalo de nuevo. | Sí, 1 |
+| Más de 8 s sin respuesta | `timeout` | El servicio tardó demasiado. Inténtalo de nuevo. | Sí, 1 |
+| HTTP 401 / 403 | `unauthorized` | El servicio rechazó la credencial de acceso. | No |
+| HTTP 404 | `notFound` | No se encontró el recurso solicitado. | No |
+| HTTP 5xx | `server` | El servicio externo no está disponible en este momento. | Sí, 1 |
+| JSON inválido o sin `current` | `invalidResponse` | La respuesta del servicio no tiene el formato esperado. | No |
+| Otro código | `unknown` | Ocurrió un error inesperado. (HTTP n) | No |
+
+**Política de reintentos.** Un reintento automático, tras 400 ms, solo para
+fallos transitorios (red, timeout, 5xx). Un 401 no mejora repitiendo la
+petición, y un JSON mal formado tampoco. Después, decide el usuario con
+**«Reintentar»**.
+
+La consulta **no se hace al abrir la pantalla**: el panel no depende de la red
+al construirse; el usuario pulsa «Consultar clima».
+
+### Claves con `--dart-define`
+
+`lib/core/config/api_config.dart` lee la URL base y la clave con
+`String.fromEnvironment`:
+
+```bash
+flutter run --dart-define=OPEN_METEO_BASE_URL=https://api.open-meteo.com
+flutter run --dart-define=OPEN_METEO_BASE_URL=https://host-invalido.example   # servidor apagado
+flutter run --dart-define=OPEN_METEO_API_KEY=...                              # si el servicio la pidiera
+```
+
+Ninguna clave se escribe en el código ni en este README.
+
+### Evidencia de servidor apagado
+
+Con `OPEN_METEO_BASE_URL=https://host-invalido.example`, «Consultar clima»
+muestra «Sin conexión…» con «Reintentar» después del reintento automático, y
+la billetera sigue mostrando el saldo y permitiendo registrar movimientos.
+Al volver a la URL correcta, «Reintentar» trae el clima.
+
+### Pruebas de la sesión (16 nuevas, sin red)
+
+| Archivo | Qué verifica |
+|---|---|
+| `test/weather_repository_test.dart` (10) | `MockClient`: 200 con Uri y cabeceras, 500 con reintento, 503→200 recupera, 401 sin reintento, 404, JSON inválido, texto no JSON, timeout, falla de red y códigos WMO. |
+| `test/weather_bloc_test.dart` (4) | Estado inicial sin red, éxito, error y reintento. |
+| `test/weather_card_test.dart` (2) | Clima listo; error con mensaje y «Reintentar» que vuelve a llamar. |
+
+### Lista de D4
+
+- [x] Servicio externo integrado.
+- [x] JSON transformado a dominio.
+- [x] Estados de carga, éxito y error.
+- [x] Reintento manual y automático acotado.
+- [x] Claves con `--dart-define` (Reto 3: Bearer, 401/403).
+- [x] Servidor apagado documentado.
+- [x] Firestore y API desacoplados.
+- [x] Pruebas de repositorio, bloc y tarjeta.
+- [x] `flutter analyze` y pruebas en verde.
+- [x] README y evidencias.
+
+### Reto 1: segunda fuente REST (tipo de cambio)
+
+- **Origen:** ExchangeRate-API, *Open Access* —
+  `GET https://open.er-api.com/v6/latest/USD`, sin clave. Se actualiza una
+  vez al día.
+- **Licencia y términos:** uso libre con **atribución obligatoria**; la
+  tarjeta muestra «Rates By Exchange Rate API» (https://www.exchangerate-api.com).
+  Abusar del acceso abierto devuelve **HTTP 429**, que se informa y no se
+  reintenta.
+- **Capas propias:** `ExchangeRate` (entidad), `RatesRepository` (contrato),
+  `ExchangeRateMapper` (JSON → dominio; traduce `result: "error"` y
+  `error-type`), `ExchangeRateRepository` (HTTP con timeout y un reintento
+  para red/timeout/5xx), `RatesBloc` y `RatesCard` («Consultar tipo de
+  cambio» → «1 USD = S/ x.xxx»).
+- **No rompe la primera fuente ni el CRUD:** cada fuente tiene su contrato,
+  su bloc y su tarjeta; un error del tipo de cambio no cambia el estado del
+  clima ni del `MovementsBloc`.
+- **Pruebas (8):** `test/s7_reto1_tipo_cambio_test.dart` con `MockClient`
+  (200, 429 sin reintento, 503→200, JSON sin PEN, `unsupported-code`), bloc
+  (éxito, error + reintento) y tarjeta con la atribución.
+
+### Reto 2: caché de la última respuesta
+
+- **Dónde:** `WeatherCache` (contrato), `SharedPrefsWeatherCache` (persistente,
+  clave `wallet.weather_cache`) e `InMemoryWeatherCache` (pruebas).
+- **Flujo:** cada éxito guarda el clima con su fecha. Si la red falla y hay
+  dato guardado, el `WeatherBloc` emite `WeatherReady(staleSince, notice)`;
+  si no hay nada guardado, emite el error de siempre.
+- **Cómo se distingue:** dato en vivo → chip **«Actual»**; dato de caché →
+  chip **«Desactualizado»**, texto «Último dato guardado el dd/mm/aaaa hh:mm»
+  con el motivo y botón **«Reintentar»**.
+- **Fallos de la caché:** un valor corrupto se ignora (`null`) y un error al
+  escribir no convierte un éxito en error.
+- **Por qué no se guarda la API key:** la caché solo guarda datos de dominio
+  ya validados. `shared_preferences` es texto plano en el dispositivo (XML en
+  Android) y cualquiera con acceso al teléfono o a un respaldo podría leerlo;
+  además la clave no es un dato del usuario sino una configuración de
+  compilación que llega por `--dart-define`. Guardarla la copiaría a un lugar
+  sin protección y haría inútil rotarla. Una prueba verifica que el valor
+  guardado no contiene «http» ni «key».
+- **Pruebas (6):** `test/s7_reto2_cache_test.dart` — bloc sin red con y sin
+  caché, éxito que guarda y fallo que recupera, ida y vuelta en
+  `SharedPreferences`, valor corrupto y tarjeta «Desactualizado» → «Actual».
+
+### Reto 3: servicio autenticado (ExchangeRate-API v6 con clave)
+
+- **Petición:** `GET https://v6.exchangerate-api.com/v6/latest/USD` con
+  `Authorization: Bearer <clave>`. La clave va en la **cabecera**, no en la
+  ruta, para que no aparezca en registros de URL ni en capturas.
+- **De dónde sale la clave:** solo de `--dart-define`; si no se pasa, la app
+  usa el acceso abierto del Reto 1.
+
+```bash
+flutter run --dart-define=EXCHANGE_RATE_API_KEY=<tu clave>
+# o desde un archivo local ignorado por git:
+flutter run --dart-define-from-file=dart_defines.local.json
+```
+
+  `dart_defines.local.json` está en `.gitignore`. La clave no aparece en el
+  código, en el README, en las pruebas (usan `clave-de-prueba`, ficticia), en
+  la caché ni en `toString()`.
+- **Errores de credencial:**
+
+| Caso | Mensaje |
+|---|---|
+| HTTP 401, o `error-type: invalid-key` (el servicio real lo envía con HTTP 403) | Clave rechazada (401): la clave del tipo de cambio no es válida. Revisa EXCHANGE_RATE_API_KEY. |
+| HTTP 403 sin `invalid-key`, o `error-type: inactive-account` | Acceso denegado (403): la clave es válida pero no tiene permiso (cuenta inactiva o plan sin acceso). |
+| Sin clave | Falta la clave del tipo de cambio. Ejecuta con --dart-define=EXCHANGE_RATE_API_KEY=<tu clave>. |
+
+  Ninguno se reintenta automáticamente: repetir con la misma clave da el
+  mismo resultado.
+- **Restringir la clave:** usar una clave exclusiva para esta app (no la de
+  otros proyectos), en el plan mínimo necesario, y vigilar en el panel de
+  ExchangeRate-API el consumo de cuota. Una clave dentro de un APK se puede
+  extraer, así que en producción la llamada debería pasar por un backend
+  propio (por ejemplo, una Cloud Function) que guarde la clave en el servidor.
+- **Rotar la clave:** si se filtra (commit, captura, chat) o de forma
+  periódica: generar una nueva en el panel, actualizar
+  `dart_defines.local.json` o el secreto del CI, compilar y probar, y
+  después revocar la anterior. Si llegó a un commit, borrarla del código no
+  basta: el historial la conserva, por eso se rota.
+  El cuerpo de la respuesta tiene prioridad sobre el código HTTP: al probar
+  con una clave falsa, ExchangeRate-API respondió **403** con
+  `invalid-key`, y sin esa regla la app habría dicho «sin permiso» en vez
+  de «clave no válida».
+- **Pruebas (7):** `test/s7_reto3_autenticado_test.dart` — cabecera Bearer y
+  clave fuera de la URL, 401 sin reintento, 403 con mensaje distinto, 403 con
+  `invalid-key`,
+  `invalid-key` con HTTP 200, sin clave sin llamar a la red y tarjeta con el
+  mensaje del 401.
 
 ## Sesión 6: CRUD reactivo y estados de interfaz (cierre de D3)
 

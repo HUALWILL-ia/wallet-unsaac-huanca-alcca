@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wallet_unsaac/core/config/api_config.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/router/app_router.dart';
 import 'package:wallet_unsaac/core/theme/app_theme.dart';
@@ -18,6 +19,15 @@ import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_reposit
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
+import 'package:wallet_unsaac/features/rates/data/repositories/authenticated_exchange_rate_repository.dart';
+import 'package:wallet_unsaac/features/rates/data/repositories/exchange_rate_repository.dart';
+import 'package:wallet_unsaac/features/rates/domain/repositories/rates_repository.dart';
+import 'package:wallet_unsaac/features/rates/presentation/blocs/rates/rates_bloc.dart';
+import 'package:wallet_unsaac/features/weather/data/repositories/open_meteo_weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/data/weather_cache_store.dart';
+import 'package:wallet_unsaac/features/weather/domain/repositories/weather_cache.dart';
+import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/presentation/blocs/weather/weather_bloc.dart';
 
 /// Raíz de la aplicación.
 ///
@@ -36,6 +46,8 @@ import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.d
 /// - `MovementsBloc` (Sesión 2): flujo de movimientos con eventos.
 /// - `ThemeCubit`: modo y color del tema (Sesión 1, Retos 1 y 4).
 /// - `PrivacyCubit`: ocultar o mostrar importes (Sesión 1, Reto 2).
+/// - `WeatherBloc` (Sesión 7): clima externo, independiente de la billetera.
+/// - `RatesBloc` (Sesión 7 · Reto 1): tipo de cambio, segunda fuente REST.
 ///
 /// `BlocBuilder` escucha el `ThemeCubit` y reconstruye `MaterialApp` cuando
 /// cambia el modo claro/oscuro. Es el primer flujo evento → estado → interfaz
@@ -48,6 +60,9 @@ class WalletApp extends StatelessWidget {
     this.initialThemeMode = ThemeMode.system,
     this.walletRepository,
     this.authRepository,
+    this.weatherRepository,
+    this.ratesRepository,
+    this.weatherCache,
   });
 
   final FirebaseStatus firebaseStatus;
@@ -68,6 +83,16 @@ class WalletApp extends StatelessWidget {
   /// doble; si es nulo se elige Firebase o el modo local según el arranque.
   final AuthRepository? authRepository;
 
+  /// Sesión 7: servicio de clima inyectable. Las pruebas pasan un doble; si
+  /// es nulo se usa Open-Meteo. La red solo se usa al pulsar «Consultar».
+  final WeatherRepository? weatherRepository;
+
+  /// Reto 1: doble del tipo de cambio para pruebas sin red.
+  final RatesRepository? ratesRepository;
+
+  /// Reto 2: caché del último clima. Por defecto, `shared_preferences`.
+  final WeatherCache? weatherCache;
+
   @override
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
@@ -78,6 +103,23 @@ class WalletApp extends StatelessWidget {
               (firebaseStatus.isReady
                   ? FirestoreWalletRepository()
                   : InMemoryWalletRepository()),
+        ),
+        // Sesión 7: cada fuente tiene su propio contrato. El JSON del clima
+        // nunca pasa por WalletRepository.
+        RepositoryProvider<WeatherRepository>(
+          create: (_) => weatherRepository ?? OpenMeteoWeatherRepository(),
+        ),
+        // Reto 1: segunda fuente REST con su propio contrato.
+        RepositoryProvider<RatesRepository>(
+          // Reto 3: con clave (--dart-define) usa la API autenticada; sin
+          // clave, el acceso abierto del Reto 1.
+          create: (_) =>
+              ratesRepository ??
+              (ApiConfig.hasExchangeRateKey
+                  ? AuthenticatedExchangeRateRepository(
+                      apiKey: ApiConfig.exchangeRateApiKey,
+                    )
+                  : ExchangeRateRepository()),
         ),
         RepositoryProvider<AuthRepository>(
           create: (_) =>
@@ -114,6 +156,20 @@ class WalletApp extends StatelessWidget {
           ),
           // Reto 2: privacidad de importes, estado de presentación.
           BlocProvider(create: (_) => PrivacyCubit()),
+          // Sesión 7: clima externo. Empieza en WeatherInitial, sin red.
+          BlocProvider<WeatherBloc>(
+            create: (context) =>
+                WeatherBloc(
+                  repository: context.read<WeatherRepository>(),
+                  // Reto 2: si la red falla, se muestra el último dato.
+                  cache: weatherCache ?? SharedPrefsWeatherCache(),
+                ),
+          ),
+          // Reto 1: tipo de cambio, también empieza sin red.
+          BlocProvider<RatesBloc>(
+            create: (context) =>
+                RatesBloc(repository: context.read<RatesRepository>()),
+          ),
         ],
         child: _WalletView(firebaseStatus: firebaseStatus),
       ),

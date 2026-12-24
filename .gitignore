@@ -57,3 +57,6 @@ firebase.json
 # lib/firebase_options.dart se publica como PLANTILLA con marcadores
 # REEMPLAZAR_... (sin credenciales). La copia local con claves reales se marca
 # con: git update-index --skip-worktree lib/firebase_options.dart
+
+# Sesión 7 · Reto 3: claves locales para --dart-define-from-file (nunca al repo)
+dart_defines.local.json
