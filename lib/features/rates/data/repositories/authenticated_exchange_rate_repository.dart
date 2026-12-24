@@ -1,4 +1,3 @@
-import 'package:http/http.dart' as http;
 import 'package:wallet_unsaac/core/config/api_config.dart';
 import 'package:wallet_unsaac/features/rates/data/repositories/exchange_rate_repository.dart';
 import 'package:wallet_unsaac/features/rates/domain/entities/exchange_rate.dart';
@@ -14,14 +13,13 @@ import 'package:wallet_unsaac/features/rates/domain/failures/rates_failure.dart'
 /// el código, ni en el README, ni en la caché.
 class AuthenticatedExchangeRateRepository extends ExchangeRateRepository {
   AuthenticatedExchangeRateRepository({
-    required String apiKey,
-    http.Client? client,
+    required this._apiKey,
+    super.client,
     Uri? endpoint,
     super.timeout,
     super.maxRetries,
     super.retryDelay,
-  }) : _apiKey = apiKey,
-       super(client: client, endpoint: endpoint ?? authenticatedEndpoint());
+  }) : super(endpoint: endpoint ?? authenticatedEndpoint());
 
   final String _apiKey;
 

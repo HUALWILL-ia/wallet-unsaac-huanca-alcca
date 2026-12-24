@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 200 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +16 del taller · R1: +8 · R2: +7) |
+| `flutter test` | 206 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +16 del taller · R1: +8 · R2: +7 · R3: +6) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -109,7 +109,7 @@ Al volver a la URL correcta, «Reintentar» trae el clima.
 - [x] JSON transformado a dominio.
 - [x] Estados de carga, éxito y error.
 - [x] Reintento manual y automático acotado.
-- [x] Claves con `--dart-define`.
+- [x] Claves con `--dart-define` (Reto 3: Bearer, 401/403).
 - [x] Servidor apagado documentado.
 - [x] Firestore y API desacoplados.
 - [x] Pruebas de repositorio, bloc y tarjeta.
@@ -159,6 +159,48 @@ Al volver a la URL correcta, «Reintentar» trae el clima.
 - **Pruebas (7):** `test/s7_reto2_cache_test.dart` — bloc sin red con y sin
   caché, éxito que guarda y fallo que recupera, ida y vuelta en
   `SharedPreferences`, valor corrupto y tarjeta «Desactualizado» → «Actual».
+
+### Reto 3: servicio autenticado (ExchangeRate-API v6 con clave)
+
+- **Petición:** `GET https://v6.exchangerate-api.com/v6/latest/USD` con
+  `Authorization: Bearer <clave>`. La clave va en la **cabecera**, no en la
+  ruta, para que no aparezca en registros de URL ni en capturas.
+- **De dónde sale la clave:** solo de `--dart-define`; si no se pasa, la app
+  usa el acceso abierto del Reto 1.
+
+```bash
+flutter run --dart-define=EXCHANGE_RATE_API_KEY=<tu clave>
+# o desde un archivo local ignorado por git:
+flutter run --dart-define-from-file=dart_defines.local.json
+```
+
+  `dart_defines.local.json` está en `.gitignore`. La clave no aparece en el
+  código, en el README, en las pruebas (usan `clave-de-prueba`, ficticia), en
+  la caché ni en `toString()`.
+- **Errores de credencial:**
+
+| Caso | Mensaje |
+|---|---|
+| HTTP 401 o `error-type: invalid-key` | Clave rechazada (401): la clave del tipo de cambio no es válida. Revisa EXCHANGE_RATE_API_KEY. |
+| HTTP 403 o `error-type: inactive-account` | Acceso denegado (403): la clave es válida pero no tiene permiso (cuenta inactiva o plan sin acceso). |
+| Sin clave | Falta la clave del tipo de cambio. Ejecuta con --dart-define=EXCHANGE_RATE_API_KEY=<tu clave>. |
+
+  Ninguno se reintenta automáticamente: repetir con la misma clave da el
+  mismo resultado.
+- **Restringir la clave:** usar una clave exclusiva para esta app (no la de
+  otros proyectos), en el plan mínimo necesario, y vigilar en el panel de
+  ExchangeRate-API el consumo de cuota. Una clave dentro de un APK se puede
+  extraer, así que en producción la llamada debería pasar por un backend
+  propio (por ejemplo, una Cloud Function) que guarde la clave en el servidor.
+- **Rotar la clave:** si se filtra (commit, captura, chat) o de forma
+  periódica: generar una nueva en el panel, actualizar
+  `dart_defines.local.json` o el secreto del CI, compilar y probar, y
+  después revocar la anterior. Si llegó a un commit, borrarla del código no
+  basta: el historial la conserva, por eso se rota.
+- **Pruebas (6):** `test/s7_reto3_autenticado_test.dart` — cabecera Bearer y
+  clave fuera de la URL, 401 sin reintento, 403 con mensaje distinto,
+  `invalid-key` con HTTP 200, sin clave sin llamar a la red y tarjeta con el
+  mensaje del 401.
 
 ## Sesión 6: CRUD reactivo y estados de interfaz (cierre de D3)
 

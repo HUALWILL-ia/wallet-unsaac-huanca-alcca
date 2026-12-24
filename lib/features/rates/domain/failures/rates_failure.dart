@@ -26,10 +26,20 @@ abstract final class RatesMessages {
       'Sin conexión. No se pudo consultar el tipo de cambio.';
   static const String timeout =
       'El servicio de tipo de cambio tardó demasiado.';
+  /// Reto 3: 401, la credencial no se reconoce.
   static const String unauthorized =
-      'La clave del servicio de tipo de cambio no es válida.';
+      'Clave rechazada (401): la clave del tipo de cambio no es válida. '
+      'Revisa EXCHANGE_RATE_API_KEY.';
+
+  /// Reto 3: 403, la credencial se reconoce pero no tiene permiso.
   static const String forbidden =
-      'La clave no tiene permiso para este recurso.';
+      'Acceso denegado (403): la clave es válida pero no tiene permiso '
+      '(cuenta inactiva o plan sin acceso).';
+
+  /// Reto 3: se pidió el servicio autenticado sin clave.
+  static const String missingKey =
+      'Falta la clave del tipo de cambio. Ejecuta con '
+      '--dart-define=EXCHANGE_RATE_API_KEY=<tu clave>.';
   static const String rateLimited =
       'Se alcanzó el límite de consultas. Inténtalo en unos minutos.';
   static const String notFound = 'No se encontró la moneda solicitada.';

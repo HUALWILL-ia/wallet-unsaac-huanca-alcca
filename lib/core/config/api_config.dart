@@ -20,6 +20,19 @@ abstract final class ApiConfig {
     defaultValue: 'https://open.er-api.com',
   );
 
+  /// Sesión 7 · Reto 3: API con clave. La clave NUNCA se escribe aquí:
+  /// `flutter run --dart-define=EXCHANGE_RATE_API_KEY=...`
+  static const String exchangeRateApiKey = String.fromEnvironment(
+    'EXCHANGE_RATE_API_KEY',
+  );
+
+  static const String exchangeRateAuthBaseUrl = String.fromEnvironment(
+    'EXCHANGE_RATE_AUTH_BASE_URL',
+    defaultValue: 'https://v6.exchangerate-api.com',
+  );
+
+  static bool get hasExchangeRateKey => exchangeRateApiKey.isNotEmpty;
+
   static const double cuscoLatitude = -13.5318;
   static const double cuscoLongitude = -71.9675;
   static const String cuscoName = 'Cusco';

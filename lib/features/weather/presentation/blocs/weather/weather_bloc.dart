@@ -1,4 +1,4 @@
-﻿import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/features/weather/domain/entities/weather.dart';
 import 'package:wallet_unsaac/features/weather/domain/failures/weather_failure.dart';
 import 'package:wallet_unsaac/features/weather/domain/repositories/weather_cache.dart';
@@ -6,7 +6,7 @@ import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repos
 import 'package:wallet_unsaac/features/weather/presentation/blocs/weather/weather_event.dart';
 import 'package:wallet_unsaac/features/weather/presentation/blocs/weather/weather_state.dart';
 
-/// SesiÃ³n 7: bloc que gobierna la consulta del clima externo.
+/// Sesión 7: bloc que gobierna la consulta del clima externo.
 ///
 /// No conoce HTTP ni JSON: llama al contrato y traduce el resultado a un
 /// estado. Es independiente del `MovementsBloc`: si el clima falla, la
@@ -24,7 +24,7 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
 
   final WeatherRepository _repository;
 
-  /// Reto 2: Ãºltima respuesta vÃ¡lida. Opcional: sin cachÃ©, un fallo muestra
+  /// Reto 2: última respuesta válida. Opcional: sin caché, un fallo muestra
   /// el error como en el taller.
   final WeatherCache? _cache;
   final DateTime Function() _clock;
@@ -79,7 +79,7 @@ class WeatherBloc extends Bloc<WeatherEvent, WeatherState> {
     }
   }
 
-  /// Un fallo al escribir la cachÃ© no debe convertir un Ã©xito en error.
+  /// Un fallo al escribir la caché no debe convertir un éxito en error.
   Future<void> _saveQuietly(Weather weather) async {
     try {
       await _cache?.save(weather, _clock());

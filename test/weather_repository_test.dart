@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -33,8 +33,8 @@ Matcher _fails(WeatherFailureReason reason) => throwsA(
 );
 
 void main() {
-  group('SesiÃ³n 7 â€” OpenMeteoWeatherRepository con MockClient', () {
-    test('200 con JSON vÃ¡lido devuelve el clima y envÃ­a Uri y cabeceras', () async {
+  group('Sesión 7 — OpenMeteoWeatherRepository con MockClient', () {
+    test('200 con JSON válido devuelve el clima y envía Uri y cabeceras', () async {
       late http.Request sent;
       final repository = _repository(
         MockClient((request) async {
@@ -70,7 +70,7 @@ void main() {
       expect(calls, 2);
     });
 
-    test('500 y luego 200: el reintento automÃ¡tico recupera el clima', () async {
+    test('500 y luego 200: el reintento automático recupera el clima', () async {
       var calls = 0;
       final repository = _repository(
         MockClient((_) async {
@@ -114,7 +114,7 @@ void main() {
       );
     });
 
-    test('JSON invÃ¡lido informa invalidResponse sin reintentar', () async {
+    test('JSON inválido informa invalidResponse sin reintentar', () async {
       var calls = 0;
       final repository = _repository(
         MockClient((_) async {
@@ -166,7 +166,7 @@ void main() {
       );
     });
 
-    test('el mapper traduce cÃ³digos WMO a condiciones legibles', () {
+    test('el mapper traduce códigos WMO a condiciones legibles', () {
       expect(OpenMeteoMapper.describeWeatherCode(0), 'Despejado');
       expect(OpenMeteoMapper.describeWeatherCode(63), 'Lluvia');
       expect(OpenMeteoMapper.describeWeatherCode(95), 'Tormenta');

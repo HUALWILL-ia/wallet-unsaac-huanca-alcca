@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wallet_unsaac/core/config/api_config.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/router/app_router.dart';
 import 'package:wallet_unsaac/core/theme/app_theme.dart';
@@ -18,6 +19,7 @@ import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_reposit
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
+import 'package:wallet_unsaac/features/rates/data/repositories/authenticated_exchange_rate_repository.dart';
 import 'package:wallet_unsaac/features/rates/data/repositories/exchange_rate_repository.dart';
 import 'package:wallet_unsaac/features/rates/domain/repositories/rates_repository.dart';
 import 'package:wallet_unsaac/features/rates/presentation/blocs/rates/rates_bloc.dart';
@@ -109,7 +111,15 @@ class WalletApp extends StatelessWidget {
         ),
         // Reto 1: segunda fuente REST con su propio contrato.
         RepositoryProvider<RatesRepository>(
-          create: (_) => ratesRepository ?? ExchangeRateRepository(),
+          // Reto 3: con clave (--dart-define) usa la API autenticada; sin
+          // clave, el acceso abierto del Reto 1.
+          create: (_) =>
+              ratesRepository ??
+              (ApiConfig.hasExchangeRateKey
+                  ? AuthenticatedExchangeRateRepository(
+                      apiKey: ApiConfig.exchangeRateApiKey,
+                    )
+                  : ExchangeRateRepository()),
         ),
         RepositoryProvider<AuthRepository>(
           create: (_) =>
