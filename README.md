@@ -1,4 +1,4 @@
-# Wallet UNSAAC — Sesiones 2 a 6: flujo BLoC, autenticación, navegación protegida, Firestore y CRUD reactivo (D1, D2 y D3)
+# Wallet UNSAAC — Sesiones 2 a 7: flujo BLoC, autenticación, navegación protegida, Firestore, CRUD reactivo y APIs REST (D1 a D4)
 
 Aplicativo de finanzas personales del curso **Desarrollo de Software II
 (IF616BIN)**, Escuela Profesional de Ingeniería Informática y de Sistemas,
@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 169 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +9 del taller y +14 de los tres retos) |
+| `flutter test` | 185 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +16 del taller) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -26,6 +26,95 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 > de la Sesión 1) se retiraron porque el `MovementsBloc` asumió esa
 > responsabilidad; su comportamiento (carga, error, reintento) quedó cubierto
 > por las pruebas nuevas.
+
+## Sesión 7: APIs REST y manejo de errores (base de D4)
+
+El panel consume una API REST pública, **Open-Meteo**, y muestra el clima de
+Cusco en una tarjeta con estados de carga, éxito y error.
+
+### Servicio
+
+- **Origen:** Open-Meteo (`https://open-meteo.com`), sin clave para uso no
+  comercial; datos bajo licencia CC BY 4.0.
+- **Petición:** `GET {OPEN_METEO_BASE_URL}/v1/forecast?latitude=-13.5318&longitude=-71.9675&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=America/Lima`
+  con `Accept: application/json`. La `Uri` se arma con `Uri.replace`, nunca
+  concatenando cadenas.
+- **Timeout:** 8 s por intento (`.timeout`).
+
+### Capas
+
+```
+Open-Meteo ─HTTP─► OpenMeteoWeatherRepository ─► WeatherBloc ─► WeatherCard
+                    (Uri, timeout, reintentos,    (Loading /      (botón, carga,
+                     códigos HTTP, mapper JSON)    Ready/Failure)  clima, error)
+Firestore ───────► FirestoreWalletRepository ──► MovementsBloc ─► saldo y lista
+```
+
+Las dos fuentes son **independientes**: el JSON del clima no pasa por
+`WalletRepository`. Si Open-Meteo falla, el saldo y el CRUD siguen operativos.
+El dominio (`Weather`, `WeatherException`, `WeatherRepository`) no importa
+`http` ni `dart:convert`.
+
+### Errores y mensajes
+
+| Situación | Motivo | Mensaje | ¿Reintento automático? |
+|---|---|---|---|
+| Sin red (`SocketException`, `ClientException`) | `network` | Sin conexión. Revisa tu red e inténtalo de nuevo. | Sí, 1 |
+| Más de 8 s sin respuesta | `timeout` | El servicio tardó demasiado. Inténtalo de nuevo. | Sí, 1 |
+| HTTP 401 / 403 | `unauthorized` | El servicio rechazó la credencial de acceso. | No |
+| HTTP 404 | `notFound` | No se encontró el recurso solicitado. | No |
+| HTTP 5xx | `server` | El servicio externo no está disponible en este momento. | Sí, 1 |
+| JSON inválido o sin `current` | `invalidResponse` | La respuesta del servicio no tiene el formato esperado. | No |
+| Otro código | `unknown` | Ocurrió un error inesperado. (HTTP n) | No |
+
+**Política de reintentos.** Un reintento automático, tras 400 ms, solo para
+fallos transitorios (red, timeout, 5xx). Un 401 no mejora repitiendo la
+petición, y un JSON mal formado tampoco. Después, decide el usuario con
+**«Reintentar»**.
+
+La consulta **no se hace al abrir la pantalla**: el panel no depende de la red
+al construirse; el usuario pulsa «Consultar clima».
+
+### Claves con `--dart-define`
+
+`lib/core/config/api_config.dart` lee la URL base y la clave con
+`String.fromEnvironment`:
+
+```bash
+flutter run --dart-define=OPEN_METEO_BASE_URL=https://api.open-meteo.com
+flutter run --dart-define=OPEN_METEO_BASE_URL=https://host-invalido.example   # servidor apagado
+flutter run --dart-define=OPEN_METEO_API_KEY=...                              # si el servicio la pidiera
+```
+
+Ninguna clave se escribe en el código ni en este README.
+
+### Evidencia de servidor apagado
+
+Con `OPEN_METEO_BASE_URL=https://host-invalido.example`, «Consultar clima»
+muestra «Sin conexión…» con «Reintentar» después del reintento automático, y
+la billetera sigue mostrando el saldo y permitiendo registrar movimientos.
+Al volver a la URL correcta, «Reintentar» trae el clima.
+
+### Pruebas de la sesión (16 nuevas, sin red)
+
+| Archivo | Qué verifica |
+|---|---|
+| `test/weather_repository_test.dart` (10) | `MockClient`: 200 con Uri y cabeceras, 500 con reintento, 503→200 recupera, 401 sin reintento, 404, JSON inválido, texto no JSON, timeout, falla de red y códigos WMO. |
+| `test/weather_bloc_test.dart` (4) | Estado inicial sin red, éxito, error y reintento. |
+| `test/weather_card_test.dart` (2) | Clima listo; error con mensaje y «Reintentar» que vuelve a llamar. |
+
+### Lista de D4
+
+- [x] Servicio externo integrado.
+- [x] JSON transformado a dominio.
+- [x] Estados de carga, éxito y error.
+- [x] Reintento manual y automático acotado.
+- [x] Claves con `--dart-define`.
+- [x] Servidor apagado documentado.
+- [x] Firestore y API desacoplados.
+- [x] Pruebas de repositorio, bloc y tarjeta.
+- [x] `flutter analyze` y pruebas en verde.
+- [x] README y evidencias.
 
 ## Sesión 6: CRUD reactivo y estados de interfaz (cierre de D3)
 

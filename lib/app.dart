@@ -18,6 +18,9 @@ import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_reposit
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
+import 'package:wallet_unsaac/features/weather/data/repositories/open_meteo_weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/domain/repositories/weather_repository.dart';
+import 'package:wallet_unsaac/features/weather/presentation/blocs/weather/weather_bloc.dart';
 
 /// Raíz de la aplicación.
 ///
@@ -36,6 +39,7 @@ import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.d
 /// - `MovementsBloc` (Sesión 2): flujo de movimientos con eventos.
 /// - `ThemeCubit`: modo y color del tema (Sesión 1, Retos 1 y 4).
 /// - `PrivacyCubit`: ocultar o mostrar importes (Sesión 1, Reto 2).
+/// - `WeatherBloc` (Sesión 7): clima externo, independiente de la billetera.
 ///
 /// `BlocBuilder` escucha el `ThemeCubit` y reconstruye `MaterialApp` cuando
 /// cambia el modo claro/oscuro. Es el primer flujo evento → estado → interfaz
@@ -48,6 +52,7 @@ class WalletApp extends StatelessWidget {
     this.initialThemeMode = ThemeMode.system,
     this.walletRepository,
     this.authRepository,
+    this.weatherRepository,
   });
 
   final FirebaseStatus firebaseStatus;
@@ -68,6 +73,10 @@ class WalletApp extends StatelessWidget {
   /// doble; si es nulo se elige Firebase o el modo local según el arranque.
   final AuthRepository? authRepository;
 
+  /// Sesión 7: servicio de clima inyectable. Las pruebas pasan un doble; si
+  /// es nulo se usa Open-Meteo. La red solo se usa al pulsar «Consultar».
+  final WeatherRepository? weatherRepository;
+
   @override
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
@@ -78,6 +87,11 @@ class WalletApp extends StatelessWidget {
               (firebaseStatus.isReady
                   ? FirestoreWalletRepository()
                   : InMemoryWalletRepository()),
+        ),
+        // Sesión 7: cada fuente tiene su propio contrato. El JSON del clima
+        // nunca pasa por WalletRepository.
+        RepositoryProvider<WeatherRepository>(
+          create: (_) => weatherRepository ?? OpenMeteoWeatherRepository(),
         ),
         RepositoryProvider<AuthRepository>(
           create: (_) =>
@@ -114,6 +128,11 @@ class WalletApp extends StatelessWidget {
           ),
           // Reto 2: privacidad de importes, estado de presentación.
           BlocProvider(create: (_) => PrivacyCubit()),
+          // Sesión 7: clima externo. Empieza en WeatherInitial, sin red.
+          BlocProvider<WeatherBloc>(
+            create: (context) =>
+                WeatherBloc(repository: context.read<WeatherRepository>()),
+          ),
         ],
         child: _WalletView(firebaseStatus: firebaseStatus),
       ),
