@@ -4,8 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/core/utils/money.dart';
 import 'package:wallet_unsaac/features/dashboard/domain/entities/balance_series.dart';
 import 'package:wallet_unsaac/features/dashboard/domain/entities/dashboard_data.dart';
+import 'package:wallet_unsaac/features/dashboard/domain/entities/month_comparison.dart';
 import 'package:wallet_unsaac/features/dashboard/presentation/widgets/balance_line_chart.dart';
 import 'package:wallet_unsaac/features/dashboard/presentation/widgets/dashboard_empty_chart.dart';
+import 'package:wallet_unsaac/features/dashboard/presentation/widgets/month_comparison_card.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
@@ -19,7 +21,10 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 /// fuente de datos. El cálculo vive en `DashboardCalculator`; aquí solo se
 /// pinta.
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
+  const DashboardPage({super.key, this.clock});
+
+  /// Reto 2: fecha actual inyectable para probar la comparación mensual.
+  final DateTime Function()? clock;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -34,6 +39,12 @@ class _DashboardPageState extends State<DashboardPage> {
   DashboardFilter? _lastFilter;
   DashboardData? _lastData;
   List<DailyBalance> _lastSeries = const [];
+  MonthComparison? _lastComparison;
+
+  /// Reto 2: mes de referencia. Con un rango, el mes del «hasta»; sin
+  /// rango, el mes actual.
+  DateTime get _referenceMonth =>
+      _filter.to ?? (widget.clock ?? DateTime.now)();
 
   DashboardData _dataFor(WalletSummary summary) {
     final cached = _lastData;
@@ -56,6 +67,10 @@ class _DashboardPageState extends State<DashboardPage> {
         from: _filter.from,
         to: _filter.to,
       ),
+    );
+    _lastComparison = MonthComparisonCalculator.expenses(
+      summary,
+      reference: _referenceMonth,
     );
     _lastSummary = summary;
     _lastFilter = _filter;
@@ -115,6 +130,7 @@ class _DashboardPageState extends State<DashboardPage> {
             return _DashboardView(
               data: data,
               series: _lastSeries,
+              comparison: _lastComparison!,
               filter: _filter,
               onFilterChanged: (filter) => setState(() => _filter = filter),
               onPickRange: _pickRange,
@@ -177,6 +193,7 @@ class _DashboardView extends StatelessWidget {
   const _DashboardView({
     required this.data,
     required this.series,
+    required this.comparison,
     required this.filter,
     required this.onFilterChanged,
     required this.onPickRange,
@@ -184,6 +201,7 @@ class _DashboardView extends StatelessWidget {
 
   final DashboardData data;
   final List<DailyBalance> series;
+  final MonthComparison comparison;
   final DashboardFilter filter;
   final ValueChanged<DashboardFilter> onFilterChanged;
   final VoidCallback onPickRange;
@@ -290,6 +308,9 @@ class _DashboardView extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        // Reto 2: egresos frente al mes anterior.
+        MonthComparisonCard(comparison: comparison),
         const SizedBox(height: 16),
         // Paso 12: cada gráfica repinta aislada del resto de la lista.
         RepaintBoundary(child: _CategoryChart(data: data)),

@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 222 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +10 del taller · R1: +6) |
+| `flutter test` | 228 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +10 del taller · R1: +6 · R2: +6) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -113,6 +113,25 @@ MovementsBloc ─► WalletSummary ─► DashboardCalculator.build(type, from, 
 - **Pruebas (6):** `test/s8_reto1_saldo_acumulado_test.dart` — orden y
   acumulado con datos conocidos, varios movimientos del mismo día, filtro por
   tipo, serie vacía, tarjeta con la línea y estado vacío.
+
+### Reto 2: comparación con el mes anterior
+
+- **Dominio:** `MonthComparisonCalculator.expenses(summary, reference:)` en
+  `dashboard/domain/entities/month_comparison.dart` suma los egresos del mes
+  de referencia y del anterior (enero se compara con diciembre del año
+  previo) y calcula `(actual − anterior) / anterior × 100`.
+- **Mes de referencia:** con un rango de fechas, el mes del «hasta»; sin
+  rango, el mes actual. Usa todo el resumen (no el filtro de tipo), porque la
+  comparación es siempre de egresos y por meses completos.
+- **División por cero:** si el mes anterior no tuvo egresos, `changePercent`
+  es `null` y la tarjeta dice «Sin base» con la explicación; si ninguno de los
+  dos meses tuvo egresos, es 0 % («sin cambio»). Nunca se muestra `Infinity`
+  ni `NaN`.
+- **Presentación:** `MonthComparisonCard` con flecha y porcentaje. En egresos,
+  subir es mala noticia: ↑ en color de error y ↓ en el color principal.
+- **Pruebas (6):** `test/s8_reto2_mes_anterior_test.dart` — subida de 25 %,
+  bajada, división por cero, dos meses en cero, cambio de año y tarjeta en el
+  panel con reloj inyectado (`DashboardPage(clock: ...)`).
 
 ### E3: avance del 50 %
 
