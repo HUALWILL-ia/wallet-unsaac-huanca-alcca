@@ -99,6 +99,11 @@ class ExchangeRateRepository implements RatesRepository {
   }
 
   static RatesException statusError(int status, String body) {
+    // Reto 3: ExchangeRate-API puede responder 403 con
+    // {"result":"error","error-type":"invalid-key"}. El cuerpo dice la causa
+    // real, así que tiene prioridad sobre el código HTTP.
+    final fromBody = _errorFromBody(body);
+    if (fromBody != null) return fromBody;
     if (status == 401) {
       return const RatesException(
         RatesFailureReason.unauthorized,
@@ -133,5 +138,21 @@ class ExchangeRateRepository implements RatesRepository {
       RatesFailureReason.unknown,
       '${RatesMessages.unknown} (HTTP $status)',
     );
+  }
+
+  static RatesException? _errorFromBody(String body) {
+    try {
+      final json = jsonDecode(body);
+      if (json is Map<String, dynamic> &&
+          json['result'] == 'error' &&
+          json['error-type'] is String) {
+        final error = ExchangeRateMapper.errorFor(json['error-type']);
+        // Un error-type desconocido no sirve: se usa el código HTTP.
+        if (error.reason != RatesFailureReason.invalidResponse) return error;
+      }
+    } on FormatException {
+      // Cuerpo vacío o no JSON: se decide por el código HTTP.
+    }
+    return null;
   }
 }

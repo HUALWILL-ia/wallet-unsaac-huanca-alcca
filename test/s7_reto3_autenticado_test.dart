@@ -85,6 +85,22 @@ void main() {
       );
     });
 
+    test('403 con error-type invalid-key se informa como clave inválida', () async {
+      final repository = _repository(
+        MockClient(
+          (_) async => http.Response(
+            '{"result":"error","error-type":"invalid-key"}',
+            403,
+          ),
+        ),
+      );
+
+      await expectLater(
+        repository.fetchUsdToPen(),
+        _fails(RatesFailureReason.unauthorized, RatesMessages.unauthorized),
+      );
+    });
+
     test('200 con error-type invalid-key se trata como 401', () async {
       final repository = _repository(
         MockClient(

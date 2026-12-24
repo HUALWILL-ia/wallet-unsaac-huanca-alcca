@@ -26,7 +26,7 @@ abstract final class RatesMessages {
       'Sin conexión. No se pudo consultar el tipo de cambio.';
   static const String timeout =
       'El servicio de tipo de cambio tardó demasiado.';
-  /// Reto 3: 401, la credencial no se reconoce.
+  /// Reto 3: 401 o `invalid-key`, la credencial no se reconoce.
   static const String unauthorized =
       'Clave rechazada (401): la clave del tipo de cambio no es válida. '
       'Revisa EXCHANGE_RATE_API_KEY.';

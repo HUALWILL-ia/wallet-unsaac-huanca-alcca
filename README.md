@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 206 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +16 del taller · R1: +8 · R2: +7 · R3: +6) |
+| `flutter test` | 206 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +16 del taller · R1: +8 · R2: +6 · R3: +7) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -156,7 +156,7 @@ Al volver a la URL correcta, «Reintentar» trae el clima.
   compilación que llega por `--dart-define`. Guardarla la copiaría a un lugar
   sin protección y haría inútil rotarla. Una prueba verifica que el valor
   guardado no contiene «http» ni «key».
-- **Pruebas (7):** `test/s7_reto2_cache_test.dart` — bloc sin red con y sin
+- **Pruebas (6):** `test/s7_reto2_cache_test.dart` — bloc sin red con y sin
   caché, éxito que guarda y fallo que recupera, ida y vuelta en
   `SharedPreferences`, valor corrupto y tarjeta «Desactualizado» → «Actual».
 
@@ -181,8 +181,8 @@ flutter run --dart-define-from-file=dart_defines.local.json
 
 | Caso | Mensaje |
 |---|---|
-| HTTP 401 o `error-type: invalid-key` | Clave rechazada (401): la clave del tipo de cambio no es válida. Revisa EXCHANGE_RATE_API_KEY. |
-| HTTP 403 o `error-type: inactive-account` | Acceso denegado (403): la clave es válida pero no tiene permiso (cuenta inactiva o plan sin acceso). |
+| HTTP 401, o `error-type: invalid-key` (el servicio real lo envía con HTTP 403) | Clave rechazada (401): la clave del tipo de cambio no es válida. Revisa EXCHANGE_RATE_API_KEY. |
+| HTTP 403 sin `invalid-key`, o `error-type: inactive-account` | Acceso denegado (403): la clave es válida pero no tiene permiso (cuenta inactiva o plan sin acceso). |
 | Sin clave | Falta la clave del tipo de cambio. Ejecuta con --dart-define=EXCHANGE_RATE_API_KEY=<tu clave>. |
 
   Ninguno se reintenta automáticamente: repetir con la misma clave da el
@@ -197,8 +197,13 @@ flutter run --dart-define-from-file=dart_defines.local.json
   `dart_defines.local.json` o el secreto del CI, compilar y probar, y
   después revocar la anterior. Si llegó a un commit, borrarla del código no
   basta: el historial la conserva, por eso se rota.
-- **Pruebas (6):** `test/s7_reto3_autenticado_test.dart` — cabecera Bearer y
-  clave fuera de la URL, 401 sin reintento, 403 con mensaje distinto,
+  El cuerpo de la respuesta tiene prioridad sobre el código HTTP: al probar
+  con una clave falsa, ExchangeRate-API respondió **403** con
+  `invalid-key`, y sin esa regla la app habría dicho «sin permiso» en vez
+  de «clave no válida».
+- **Pruebas (7):** `test/s7_reto3_autenticado_test.dart` — cabecera Bearer y
+  clave fuera de la URL, 401 sin reintento, 403 con mensaje distinto, 403 con
+  `invalid-key`,
   `invalid-key` con HTTP 200, sin clave sin llamar a la red y tarjeta con el
   mensaje del 401.
 
