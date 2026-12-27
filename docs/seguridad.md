@@ -38,6 +38,7 @@ documentación.
 | H3 | Media (seguridad) | Si se compila con `EXCHANGE_RATE_API_KEY`, la clave queda dentro del APK y se puede extraer. | Para Play Store, no compilar con la clave (se usa el acceso abierto) o mover la llamada a un backend propio. |
 | H4 | Baja (calidad) | Las reglas solo se habían probado a mano. | Reto 1: 13 pruebas con el emulador (`firestore-tests/`). |
 | H5 | Baja (documentación) | La corrección de colores del panel (`c8aeb12`) se perdió al integrar los retos de la S8. | Reaplicar antes de la compilación de release de la S10. |
+| H6 | Baja (calidad) | La billetera dice «resumen de tus finanzas en noviembre de 2026» con texto fijo (`wallet_home_page.dart:425`), aunque ya es diciembre. | Calcular el mes actual con la fecha del dispositivo antes de la release (S10). |
 
 ## Ofuscación
 
