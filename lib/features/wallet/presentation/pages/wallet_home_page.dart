@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wallet_unsaac/core/config/api_config.dart';
+import 'package:wallet_unsaac/core/config/app_env.dart';
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/core/theme/seed_colors.dart';
@@ -520,7 +521,10 @@ class _SummaryView extends StatelessWidget {
           const SizedBox(height: 16),
           Center(
             child: Text(
-              'Datos de demostración · Wallet UNSAAC 1.0.0',
+              // H7: la versión sale de la compilación y el origen de los
+              // datos depende de Firebase (antes decía siempre «demostración»).
+              '${firebaseStatus.isReady ? 'Datos en Firestore' : 'Datos de demostración'}'
+              ' · Wallet UNSAAC ${AppEnv.version}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

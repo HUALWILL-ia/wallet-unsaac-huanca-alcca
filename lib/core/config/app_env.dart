@@ -12,6 +12,15 @@ enum AppEnv {
   /// Producción: Firebase real.
   prod;
 
+  /// Versión visible de la app (H7). Flutter pasa el `version` de
+  /// pubspec.yaml como `FLUTTER_BUILD_NAME` al compilar; si no llega (por
+  /// ejemplo en `flutter test`) se usa el valor por defecto, que una prueba
+  /// mantiene igual al de pubspec.yaml.
+  static const version = String.fromEnvironment(
+    'FLUTTER_BUILD_NAME',
+    defaultValue: '10.0.0',
+  );
+
   /// Entorno de la app en ejecución.
   static AppEnv get current => fromFlavor(appFlavor);
 

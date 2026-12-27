@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:wallet_unsaac/core/config/app_env.dart';
 import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubit/privacy_cubit.dart';
@@ -155,7 +156,8 @@ class _AboutSection extends StatelessWidget {
       children: const [
         ListTile(
           leading: Icon(Icons.account_balance_wallet_rounded),
-          title: Text('Wallet UNSAAC 1.0.0'),
+          // H7: versión tomada de la compilación, no escrita a mano.
+          title: Text('Wallet UNSAAC ${AppEnv.version}'),
           subtitle: Text('Desarrollo de Software II · IF616BIN · 2026-II'),
         ),
         ListTile(
