@@ -38,6 +38,24 @@ android {
         versionName = flutter.versionName
     }
 
+    // Sesión 10 · Reto 3: dos entornos que pueden instalarse a la vez.
+    // dev → pe.edu.unsaac.wallet_unsaac.dev, sin Firebase (datos locales).
+    // prod → pe.edu.unsaac.wallet_unsaac, Firebase real. Es el flavor por
+    // defecto (pubspec.yaml: default-flavor: prod).
+    flavorDimensions += "env"
+    productFlavors {
+        create("dev") {
+            dimension = "env"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            manifestPlaceholders["appLabel"] = "Wallet UNSAAC Dev"
+        }
+        create("prod") {
+            dimension = "env"
+            manifestPlaceholders["appLabel"] = "Wallet UNSAAC"
+        }
+    }
+
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {

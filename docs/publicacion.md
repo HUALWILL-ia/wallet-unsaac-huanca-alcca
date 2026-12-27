@@ -72,10 +72,10 @@ Android key → Restricciones de Android.
 ```powershell
 flutter clean
 flutter pub get
-flutter build appbundle --release --obfuscate --split-debug-info=build/symbols
+flutter build appbundle --flavor prod --release --obfuscate --split-debug-info=build/symbols
 ```
 
-- Salida: `build/app/outputs/bundle/release/app-release.aab`.
+- Salida: `build/app/outputs/bundle/prodRelease/app-prod-release.aab`.
 - `build/symbols/` se guarda junto al AAB (no en git) para leer *stack traces*.
 - El AAB se compila con las claves reales de `lib/firebase_options.dart`
   (local, `--skip-worktree`), así que usa Firestore.
@@ -84,12 +84,12 @@ flutter build appbundle --release --obfuscate --split-debug-info=build/symbols
 
 ```powershell
 # Firma: debe mostrar el certificado de wallet-unsaac, no "Android Debug"
-& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -printcert -jarfile build\app\outputs\bundle\release\app-release.aab
+& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -printcert -jarfile build\app\outputs\bundle\prodRelease\app-prod-release.aab
 
 # bundletool 1.18.3
-java -jar C:\dev\bundletool\bundletool-all-1.18.3.jar validate --bundle=build\app\outputs\bundle\release\app-release.aab
+java -jar C:\dev\bundletool\bundletool-all-1.18.3.jar validate --bundle=build\app\outputs\bundle\prodRelease\app-prod-release.aab
 java -jar C:\dev\bundletool\bundletool-all-1.18.3.jar build-apks `
-  --bundle=build\app\outputs\bundle\release\app-release.aab `
+  --bundle=build\app\outputs\bundle\prodRelease\app-prod-release.aab `
   --output=build\wallet-unsaac.apks --mode=universal `
   --ks=android\keystore\wallet-unsaac.jks --ks-key-alias=wallet-unsaac
 ```
@@ -115,7 +115,7 @@ Pasos que se harían con una cuenta, en orden:
    URL pública.
 4. **Seguridad de los datos** y **clasificación de contenido**: respuestas en
    `docs/ficha_play.md`.
-5. **Pruebas → Prueba interna → Crear versión:** subir `app-release.aab`,
+5. **Pruebas → Prueba interna → Crear versión:** subir `app-prod-release.aab`,
    agregar testers por correo y compartir el enlace de participación.
 6. Instalar desde Play con la cuenta tester y repetir la prueba del punto 8.
 7. **Play App Signing:** Play guarda la clave de firma de la app y

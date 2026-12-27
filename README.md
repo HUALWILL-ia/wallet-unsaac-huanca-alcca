@@ -70,6 +70,15 @@ flutter build appbundle --flavor prod --release --obfuscate --split-debug-info=b
 | [`docs/manual_usuario.md`](docs/manual_usuario.md) · [`docs/manual_tecnico.md`](docs/manual_tecnico.md) | Manuales |
 | [`docs/guion_video.md`](docs/guion_video.md) · [`docs/poster.md`](docs/poster.md) | Guion del video y estructura del póster |
 
+### Reto 1: publicación pública controlada (no realizado)
+
+Necesita una cuenta de desarrollador de Google Play, que tiene costo y que no
+estuvo disponible. Según la guía, la publicación pública es opcional. Quedó
+preparado lo que esa publicación usaría: la ficha, la seguridad de los datos,
+la clasificación y la política de privacidad (`docs/ficha_play.md`,
+`docs/politica_privacidad.md`). Además se identificó la brecha B1, borrar la
+cuenta desde la app, que Play exige antes de publicar.
+
 ### Reto 2: integración continua
 
 [![CI](https://github.com/HUALWILL-ia/wallet-unsaac-huanca-alcca/actions/workflows/ci.yml/badge.svg)](https://github.com/HUALWILL-ia/wallet-unsaac-huanca-alcca/actions/workflows/ci.yml)

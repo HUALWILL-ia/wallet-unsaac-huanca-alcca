@@ -32,4 +32,6 @@ dev_dependencies:
   mocktail: ^1.0.5
 
 flutter:
+  # Sesión 10 · Reto 3: `flutter run` sin --flavor usa prod.
+  default-flavor: prod
   uses-material-design: true

@@ -8,7 +8,7 @@ Se marca solo lo que tiene evidencia.
 | 2 | Keystore generado y respaldado fuera del equipo | ☐ | `docs/publicacion.md` §2 |
 | 3 | `key.properties` fuera de git | ☐ | `git status` / `git check-ignore` |
 | 4 | Firma release configurada en Gradle | ☐ | `android/app/build.gradle.kts` |
-| 5 | AAB compilado | ☐ | `app-release.aab` |
+| 5 | AAB compilado | ☐ | `app-prod-release.aab` |
 | 6 | AAB verificado (firma y bundletool) | ☐ | `keytool -printcert`, `bundletool validate` |
 | 7 | APK firmado instalado y flujo completo probado | ☐ | Capturas |
 | 8 | App creada en Play Console | ✘ sin cuenta | — |
