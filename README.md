@@ -1,4 +1,4 @@
-# Wallet UNSAAC — Sesiones 2 a 8: flujo BLoC, autenticación, navegación protegida, Firestore, CRUD reactivo, APIs REST y panel con gráficas (D1 a D4)
+# Wallet UNSAAC — Sesiones 2 a 9: flujo BLoC, autenticación, navegación protegida, Firestore, CRUD reactivo, APIs REST, panel con gráficas y calidad (D1 a D5)
 
 Aplicativo de finanzas personales del curso **Desarrollo de Software II
 (IF616BIN)**, Escuela Profesional de Ingeniería Informática y de Sistemas,
@@ -17,7 +17,8 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 234 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +10 del taller · R1: +6 · R2: +6 · R3: +6) |
+| `flutter test` | 246 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +28 · S9: +10 del taller · R2: +2) |
+| `flutter test integration_test/app_test.dart -d emulator-5554` | 1 prueba de integración (acceso → billetera → panel) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
 > **Punto de partida distinto a 13 pruebas.** La guía espera 13 pruebas al
@@ -26,6 +27,129 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 > de la Sesión 1) se retiraron porque el `MovementsBloc` asumió esa
 > responsabilidad; su comportamiento (carga, error, reintento) quedó cubierto
 > por las pruebas nuevas.
+
+## Sesión 9: pruebas, rendimiento y seguridad (D5)
+
+### Suite por niveles
+
+| Nivel | Qué cubre | Herramientas | Pruebas |
+|---|---|---|---|
+| Unitarias | Dominio, mappers, calculadoras del panel, CSV, validadores, mensajes | `test` | 116 |
+| Bloc | Auth, movimientos, clima, tipo de cambio, perfil, tema | `bloc_test`, `mocktail` | 69 |
+| Widget | Login, registro, billetera, formulario, panel, clima, tarjetas | `flutter_test` | 59 |
+| Integración | Acceso con la cuenta de demostración → billetera → Panel con sus dos gráficas | `integration_test` | 1 |
+
+*Conteo por función: `test(` → unitaria, `blocTest` → bloc, `testWidgets` →
+widget. Total: **244** en `flutter test` al cerrar el taller (246 con el Reto 2) + **1** de integración.*
+
+**Nuevas en la Sesión 9 (10):**
+
+| Archivo | Pruebas |
+|---|---|
+| `test/mocktail_auth_bloc_test.dart` | Login correcto (verifica `signIn` una vez), credenciales incorrectas, sesión restaurada por el stream y cierre de sesión (verifica `signOut` una vez). |
+| `test/mocktail_weather_bloc_test.dart` | Éxito (verifica una consulta) y timeout con su motivo. |
+| `test/dashboard_edge_test.dart` | Filtro sin coincidencias y saldo negativo. |
+| `test/weather_failure_messages_test.dart` | Todos los motivos tienen mensaje y el de red conserva el suyo. |
+
+Con `mocktail` el repositorio se simula sin generar código: `when(...)`
+declara qué responde y `verify(...).called(1)` comprueba la llamada. Las
+pruebas no tocan Firebase ni Internet.
+
+### Prueba de integración
+
+```bash
+flutter devices                                     # el emulador debe aparecer
+flutter test integration_test/app_test.dart -d emulator-5554
+```
+
+Arranca la app completa (router, guardián, blocs y pantallas reales) en su
+**modo local**: cuenta de demostración `estudiante@unsaac.edu.pe` y los 7
+movimientos en memoria. Así no depende de la red, no escribe en el Firestore
+de producción y el saldo esperado es siempre S/ 1,274.60. El acceso real a
+Firebase se verifica con la prueba manual y con las reglas (Reto 1). Sin
+emulador o dispositivo, la prueba no se puede ejecutar: no se reemplaza por
+una prueba de widget.
+
+### Cobertura
+
+```bash
+flutter test --coverage              # genera coverage/lcov.info (ignorado por git)
+dart run tool/coverage_summary.dart  # resumen en Markdown, también en Windows
+```
+
+Resumen, exclusiones y lectura en [`docs/cobertura.md`](docs/cobertura.md).
+
+### Rendimiento
+
+Medición con DevTools en `--profile`, hallazgos y decisiones en
+[`docs/informe_rendimiento.md`](docs/informe_rendimiento.md).
+
+### Reto 1: pruebas automáticas de las reglas
+
+```bash
+cd firestore-tests
+npm install
+npm test        # emulador de Firestore + 13 pruebas con @firebase/rules-unit-testing
+```
+
+- Requisitos: Node.js 22+ y JDK 21+ (en Windows sirve el JDK de Android
+  Studio: `C:\Program Files\Android\Android Studio\jbr`). Detalle en
+  [`firestore-tests/README.md`](firestore-tests/README.md).
+- Proyecto ficticio `demo-wallet-unsaac`: **no toca producción**.
+- Casos: lectura propia, ajena y sin sesión; alta válida y con datos
+  inválidos (monto negativo, tipo desconocido, campo extra, `createdBy`
+  ajeno, billetera ajena); edición; y el documento de perfil.
+- Hallazgo **H2**: el dueño podía escribir cualquier campo en `users/{uid}`.
+  `firestore.rules` pasa a `allow create, update, delete: if false` para ese
+  documento (la app no lo escribe) y una prueba lo verifica. La regla nueva
+  debe publicarse en la consola de Firebase (Firestore → Reglas → Publicar)
+  para que proteja la base real.
+### Reto 2: benchmark del cálculo del panel
+
+```bash
+dart run benchmark/dashboard_benchmark.dart                 # JIT
+dart compile exe benchmark/dashboard_benchmark.dart -o build/bench.exe
+build/bench.exe                                             # AOT, como en release
+```
+
+- `benchmark/movement_generator.dart` genera 1 000 y 10 000 movimientos
+  reproducibles (semilla 42, 8 categorías, 24 meses).
+- Mide la mediana y el p95 de 50 corridas tras 20 de calentamiento para:
+  `DashboardCalculator.build`, el trabajo completo del panel (más la serie
+  del saldo) y el mismo `build` dentro de `Isolate.run`, que es lo que hace
+  `compute` (incluye copiar los datos al isolate y de vuelta).
+- El benchmark está fuera de `test/` para no inflar la suite; dos pruebas
+  (`test/s9_reto2_generador_test.dart`) verifican que el generador es
+  reproducible y que el cálculo con 10 000 movimientos cuadra con la suma
+  directa.
+- Resultados y decisión sobre `compute`:
+  [`docs/benchmark_panel.md`](docs/benchmark_panel.md).
+
+### Reto 3: escaneo de secretos
+
+```powershell
+C:\dev\gitleaks\gitleaks.exe git . --redact -v   # todo el historial
+C:\dev\gitleaks\gitleaks.exe dir . --redact -v   # archivos actuales
+```
+
+- Primer escaneo: 45 commits, **1 hallazgo** en el historial (H1: API key de
+  Android de Firebase en el commit `05c5718` de la Sesión 1) y 0 en el árbol
+  actual.
+- Decisión: **regenerar y restringir la clave** en Google Cloud (paquete
+  `pe.edu.unsaac.wallet_unsaac` + SHA-1) y no reescribir el historial, para
+  no romper los hashes y etiquetas de las sesiones 1 a 8. El hallazgo
+  revisado se registra en `.gitleaksignore` después de regenerar la clave.
+- Proceso, comparación de opciones y registro de la rotación:
+  [`docs/escaneo_secretos.md`](docs/escaneo_secretos.md).
+
+### Seguridad
+
+Checklist, hallazgos priorizados (H1–H5), ofuscación y revisión por pares en
+[`docs/seguridad.md`](docs/seguridad.md).
+
+```bash
+flutter build appbundle --release --obfuscate --split-debug-info=build/symbols
+```
 
 ## Sesión 8: panel, gráficas y avance del proyecto (D4 y E3)
 

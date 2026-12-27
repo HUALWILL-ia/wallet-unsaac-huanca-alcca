@@ -26,6 +26,10 @@ dev_dependencies:
     sdk: flutter
   bloc_test: ^10.0.0
   flutter_lints: ^6.0.0
+  # Sesión 9: simulación de dependencias y prueba de integración.
+  integration_test:
+    sdk: flutter
+  mocktail: ^1.0.5
 
 flutter:
   uses-material-design: true

@@ -1,0 +1,8 @@
+# Sesión 9 · Reto 3: hallazgos revisados de gitleaks.
+#
+# Cada línea es la huella (commit:archivo:regla:línea) de un hallazgo que se
+# revisó a mano. Solo se agrega aquí una clave que YA se regeneró: el valor
+# del historial deja de ser un secreto válido. Ver docs/escaneo_secretos.md.
+#
+# H1 — API key de Android de Firebase en la Sesión 1 (commit 05c5718).
+05c5718f9bd908c11ffc2445bac06047ab78d6df:lib/firebase_options.dart:gcp-api-key:34

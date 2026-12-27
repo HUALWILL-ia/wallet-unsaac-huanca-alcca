@@ -27,27 +27,34 @@ class DailyBalance extends Equatable {
 /// cuenta lo mismo que los indicadores.
 abstract final class BalanceSeriesCalculator {
   static List<DailyBalance> build(List<Movement> movements) {
-    final netByDay = <DateTime, double>{};
+    // Sesión 9 · Reto 2: la clave del día es un entero aaaammdd. Antes se
+    // creaba un `DateTime(año, mes, día)` por cada movimiento; construir una
+    // fecha local consulta la zona horaria y el benchmark mostró ~100 ms con
+    // 10 000 movimientos. Ahora solo se crea un `DateTime` por día distinto.
+    final netByDay = <int, double>{};
     for (final movement in movements) {
-      final day = DateTime(
-        movement.date.year,
-        movement.date.month,
-        movement.date.day,
-      );
+      final date = movement.date;
+      final key = date.year * 10000 + date.month * 100 + date.day;
       netByDay.update(
-        day,
+        key,
         (value) => value + movement.signedAmount,
         ifAbsent: () => movement.signedAmount,
       );
     }
 
-    final days = netByDay.keys.toList()..sort();
+    final keys = netByDay.keys.toList()..sort();
     var running = 0.0;
     final series = <DailyBalance>[];
-    for (final day in days) {
-      final net = netByDay[day]!;
+    for (final key in keys) {
+      final net = netByDay[key]!;
       running += net;
-      series.add(DailyBalance(day: day, net: net, balance: running));
+      series.add(
+        DailyBalance(
+          day: DateTime(key ~/ 10000, (key ~/ 100) % 100, key % 100),
+          net: net,
+          balance: running,
+        ),
+      );
     }
     return List.unmodifiable(series);
   }
