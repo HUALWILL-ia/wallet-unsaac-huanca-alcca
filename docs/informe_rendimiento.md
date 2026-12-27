@@ -69,6 +69,7 @@ Un frame a 60 Hz tiene 16.7 ms.
 | `RepaintBoundary` por gráfica | Panel (S8) | Ya aplicada |
 | `const` en widgets fijos | Toda la app | Exigido por `flutter analyze` (sin observaciones) |
 | `compute` / isolate | Panel | **No aplicada**: el cálculo no aparece en la UI; ver el benchmark del Reto 2 |
+| Clave entera por día en `BalanceSeriesCalculator` | Panel (Reto 2) | **Aplicada**: 111.9 → 10.9 ms con 10 000 movimientos (`docs/benchmark_panel.md`) |
 
 En esta sesión **no se agregó otra optimización de código**, porque la
 medición no la justifica: la UI usa como máximo 1.2 ms. Optimizar el
