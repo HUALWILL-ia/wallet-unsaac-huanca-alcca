@@ -1,0 +1,7 @@
+# Sesión 10: plantilla de credenciales de firma.
+# Copiar a android/key.properties (que NO se versiona) y completar.
+# storeFile se resuelve desde android/app/, por eso empieza con ../
+storePassword=CAMBIAR
+keyPassword=CAMBIAR
+keyAlias=wallet-unsaac
+storeFile=../keystore/wallet-unsaac.jks

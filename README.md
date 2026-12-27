@@ -1,4 +1,4 @@
-# Wallet UNSAAC — Sesiones 2 a 9: flujo BLoC, autenticación, navegación protegida, Firestore, CRUD reactivo, APIs REST, panel con gráficas y calidad (D1 a D5)
+# Wallet UNSAAC — Sesiones 2 a 10: flujo BLoC, autenticación, navegación protegida, Firestore, CRUD reactivo, APIs REST, panel con gráficas, calidad y publicación (D1 a D5, E4)
 
 Aplicativo de finanzas personales del curso **Desarrollo de Software II
 (IF616BIN)**, Escuela Profesional de Ingeniería Informática y de Sistemas,
@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 246 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +28 · S9: +10 del taller · R2: +2) |
+| `flutter test` | 253 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +28 · S9: +12 · S10: +2 · R3: +3 · cierre: +2) |
 | `flutter test integration_test/app_test.dart -d emulator-5554` | 1 prueba de integración (acceso → billetera → panel) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
@@ -27,6 +27,86 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 > de la Sesión 1) se retiraron porque el `MovementsBloc` asumió esa
 > responsabilidad; su comportamiento (carga, error, reintento) quedó cubierto
 > por las pruebas nuevas.
+
+## Sesión 10: publicación y cierre (E4)
+
+**Versión 10.0.0 (versionCode 10).** Se compila un App Bundle firmado con
+una clave de release. No hay cuenta de desarrollador de Google Play, así que
+la ficha, la seguridad de datos y la clasificación quedan **preparadas**, sin
+subir. La guía indica que la publicación pública es opcional.
+
+### Correcciones antes de la release
+
+| Hallazgo (S9) | Corrección |
+|---|---|
+| H5 — colores del panel perdidos en la S8 | Ingresos en verde (el mismo de la lista), paleta del circular con tonos distintos y «1 movimiento» en singular |
+| H6 — «noviembre de 2026» fijo en la billetera | `formatMonthYear(DateTime.now())` y 2 pruebas |
+
+### Firma y build
+
+```powershell
+# 1. Keystore (una vez; keytool pide las contraseñas)
+& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore android\keystore\wallet-unsaac.jks -storetype JKS -alias wallet-unsaac -keyalg RSA -keysize 2048 -validity 10000
+# 2. Credenciales locales
+Copy-Item android\key.properties.example android\key.properties
+# 3. AAB ofuscado
+flutter build appbundle --flavor prod --release --obfuscate --split-debug-info=build/symbols
+```
+
+- `android/app/build.gradle.kts` firma con `key.properties` si existe; si no,
+  con la clave de depuración (solo para pruebas locales).
+- `android/key.properties`, `android/keystore/` y `*.jks` están en
+  `.gitignore`. El keystore se respalda fuera del equipo.
+- La SHA-1 de release se agrega a la restricción de la API key (S9).
+
+### Documentos de E4
+
+| Documento | Contenido |
+|---|---|
+| [`docs/publicacion.md`](docs/publicacion.md) | Versionado, keystore, firma, AAB, bundletool, Play Console y errores frecuentes |
+| [`docs/checklist_publicacion.md`](docs/checklist_publicacion.md) | Checklist con evidencias y brechas B1–B5 |
+| [`docs/ficha_play.md`](docs/ficha_play.md) | Ficha, seguridad de los datos y clasificación de contenido |
+| [`docs/politica_privacidad.md`](docs/politica_privacidad.md) | Borrador de política de privacidad |
+| [`docs/manual_usuario.md`](docs/manual_usuario.md) · [`docs/manual_tecnico.md`](docs/manual_tecnico.md) | Manuales |
+| [`docs/guion_video.md`](docs/guion_video.md) · [`docs/poster.md`](docs/poster.md) | Guion del video y estructura del póster |
+
+### Reto 1: publicación pública controlada (no realizado)
+
+Necesita una cuenta de desarrollador de Google Play, que tiene costo y que no
+estuvo disponible. Según la guía, la publicación pública es opcional. Quedó
+preparado lo que esa publicación usaría: la ficha, la seguridad de los datos,
+la clasificación y la política de privacidad (`docs/ficha_play.md`,
+`docs/politica_privacidad.md`). Además se identificó la brecha B1, borrar la
+cuenta desde la app, que Play exige antes de publicar.
+
+### Reto 2: integración continua
+
+[![CI](https://github.com/HUALWILL-ia/wallet-unsaac-huanca-alcca/actions/workflows/ci.yml/badge.svg)](https://github.com/HUALWILL-ia/wallet-unsaac-huanca-alcca/actions/workflows/ci.yml)
+
+`.github/workflows/ci.yml` corre en cada push: `flutter analyze`,
+`flutter test --coverage`, las 13 pruebas de reglas con el emulador y gitleaks
+sobre todo el historial. El AAB firmado se genera solo a mano o con una
+etiqueta `v*`, con la firma armada desde secretos de GitHub, y guarda el AAB
+y los símbolos 7 días. Detalle y configuración de secretos:
+[`docs/ci.md`](docs/ci.md).
+
+### Reto 3: flavors de entorno
+
+```bash
+flutter run --flavor dev --dart-define-from-file=env/dev.json    # Wallet UNSAAC Dev, datos locales
+flutter run --flavor prod --dart-define-from-file=env/prod.json  # Wallet UNSAAC, Firebase
+```
+
+`dev` tiene `applicationId` `.dev` y otro nombre, y **no inicializa
+Firebase**, así que trabaja con datos en memoria. `prod` es el flavor por
+defecto (`default-flavor: prod`), por lo que los comandos sin `--flavor`
+siguen funcionando. Detalle y razones por las que no se mezclan los datos:
+[`docs/flavors.md`](docs/flavors.md).
+
+**Seguridad de los datos:** correo, ID de usuario, nombre visible y
+movimientos (información financiera). Nada se comparte. **No** se declara
+ubicación: el clima usa coordenadas fijas de Cusco y la app no pide ese
+permiso.
 
 ## Sesión 9: pruebas, rendimiento y seguridad (D5)
 
@@ -158,7 +238,7 @@ Checklist, hallazgos priorizados (H1–H5), ofuscación y revisión por pares en
 [`docs/seguridad.md`](docs/seguridad.md).
 
 ```bash
-flutter build appbundle --release --obfuscate --split-debug-info=build/symbols
+flutter build appbundle --flavor prod --release --obfuscate --split-debug-info=build/symbols
 ```
 
 ## Sesión 8: panel, gráficas y avance del proyecto (D4 y E3)

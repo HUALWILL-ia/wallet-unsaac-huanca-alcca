@@ -1,0 +1,4 @@
+{
+  "OPEN_METEO_BASE_URL": "https://api.open-meteo.com",
+  "EXCHANGE_RATE_BASE_URL": "https://open.er-api.com"
+}

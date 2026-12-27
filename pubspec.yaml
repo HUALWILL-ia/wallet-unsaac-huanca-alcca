@@ -1,7 +1,7 @@
 name: wallet_unsaac
 description: "Wallet UNSAAC: aplicativo de finanzas personales del curso Desarrollo de Software II (IF616AIN)."
 publish_to: 'none'
-version: 1.0.0+1
+version: 10.0.0+10
 
 environment:
   sdk: ^3.12.2
@@ -32,4 +32,6 @@ dev_dependencies:
   mocktail: ^1.0.5
 
 flutter:
+  # Sesión 10 · Reto 3: `flutter run` sin --flavor usa prod.
+  default-flavor: prod
   uses-material-design: true

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:wallet_unsaac/app.dart';
+import 'package:wallet_unsaac/core/config/app_env.dart';
 import 'package:wallet_unsaac/core/config/firebase_bootstrap.dart';
+import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
 import 'package:wallet_unsaac/features/auth/data/repositories/in_memory_auth_repository.dart';
 import 'package:wallet_unsaac/features/wallet/data/repositories/flaky_wallet_repository.dart';
@@ -29,7 +31,12 @@ const bool _simulateExpiry = bool.fromEnvironment('SIMULAR_EXPIRACION');
 /// 4. `runApp` construye el árbol de widgets.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final firebaseStatus = await FirebaseBootstrap.initialize();
+  // Sesión 10 · Reto 3: el flavor dev no toca Firebase. Sin Firebase,
+  // WalletApp usa los repositorios en memoria: los datos de desarrollo nunca
+  // llegan a la base real.
+  final firebaseStatus = AppEnv.current.usesFirebase
+      ? await FirebaseBootstrap.initialize()
+      : const FirebaseStatus.notConfigured();
   final themePreferences = await SharedPrefsThemePreferences.create();
   final initialThemeMode = await themePreferences.loadMode();
   final WalletRepository? walletRepository = switch (_simulateError) {
