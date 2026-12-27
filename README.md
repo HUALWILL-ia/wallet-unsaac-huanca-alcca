@@ -122,14 +122,25 @@ build/bench.exe                                             # AOT, como en relea
   (`test/s9_reto2_generador_test.dart`) verifican que el generador es
   reproducible y que el cálculo con 10 000 movimientos cuadra con la suma
   directa.
-- **Hallazgo:** la serie del saldo diario (S8 · Reto 1) tardaba **111.9 ms**
-  con 10 000 movimientos (AOT), porque creaba un `DateTime` local por
-  movimiento. Con una clave entera `aaaammdd` bajó a **10.9 ms** (10×) y el
-  panel completo entra en un frame.
-- **Decisión:** no usar `compute`. En isolate el `build` tarda 3.4–3.8 ms
-  contra 1.9–2.0 ms en el hilo principal, porque copiar los datos cuesta más
-  que calcular. Detalle, tablas de antes y después y cuándo reconsiderarlo:
+- Resultados y decisión sobre `compute`:
   [`docs/benchmark_panel.md`](docs/benchmark_panel.md).
+
+### Reto 3: escaneo de secretos
+
+```powershell
+C:\dev\gitleaks\gitleaks.exe git . --redact -v   # todo el historial
+C:\dev\gitleaks\gitleaks.exe dir . --redact -v   # archivos actuales
+```
+
+- Primer escaneo: 45 commits, **1 hallazgo** en el historial (H1: API key de
+  Android de Firebase en el commit `05c5718` de la Sesión 1) y 0 en el árbol
+  actual.
+- Decisión: **regenerar y restringir la clave** en Google Cloud (paquete
+  `pe.edu.unsaac.wallet_unsaac` + SHA-1) y no reescribir el historial, para
+  no romper los hashes y etiquetas de las sesiones 1 a 8. El hallazgo
+  revisado se registra en `.gitleaksignore` después de regenerar la clave.
+- Proceso, comparación de opciones y registro de la rotación:
+  [`docs/escaneo_secretos.md`](docs/escaneo_secretos.md).
 
 ### Seguridad
 
