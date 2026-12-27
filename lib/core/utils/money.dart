@@ -28,3 +28,23 @@ String formatShortDate(DateTime date) {
   final month = date.month.toString().padLeft(2, '0');
   return '$day/$month/${date.year}';
 }
+
+/// Sesión 10 · hallazgo H6: «diciembre de 2026». Antes el resumen de la
+/// billetera tenía el mes escrito a mano.
+String formatMonthYear(DateTime date) {
+  const months = [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ];
+  return '${months[date.month - 1]} de ${date.year}';
+}

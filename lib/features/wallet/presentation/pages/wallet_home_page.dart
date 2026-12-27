@@ -6,6 +6,7 @@ import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/core/theme/seed_colors.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
+import 'package:wallet_unsaac/core/utils/money.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
@@ -422,7 +423,9 @@ class _SummaryView extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Este es el resumen de tus finanzas en noviembre de 2026.',
+            // Sesión 10 · H6: el mes sale de la fecha del dispositivo.
+            'Este es el resumen de tus finanzas en '
+            '${formatMonthYear(DateTime.now())}.',
             style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 20),
