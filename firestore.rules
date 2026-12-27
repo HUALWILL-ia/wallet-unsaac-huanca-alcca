@@ -48,8 +48,10 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if owns(uid);
-      allow create, update: if owns(uid);
-      allow delete: if false;
+      // Sesión 9 · hallazgo H2: la app nunca escribe el documento de perfil
+      // (el nombre vive en Firebase Auth). Antes el dueño podía guardar ahí
+      // cualquier campo; ahora nadie lo escribe desde el cliente.
+      allow create, update, delete: if false;
 
       match /transactions/{txId} {
         allow read, delete: if owns(uid);
