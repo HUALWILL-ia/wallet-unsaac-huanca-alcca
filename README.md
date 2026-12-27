@@ -102,8 +102,10 @@ npm test        # emulador de Firestore + 13 pruebas con @firebase/rules-unit-te
 - Hallazgo **H2**: el dueño podía escribir cualquier campo en `users/{uid}`.
   `firestore.rules` pasa a `allow create, update, delete: if false` para ese
   documento (la app no lo escribe) y una prueba lo verifica. La regla nueva
-  debe publicarse en la consola de Firebase (Firestore → Reglas → Publicar)
-  para que proteja la base real.
+  se publicó en la consola de Firebase el 27/12/2026 a las 10:27, y después
+  se registró un movimiento desde la app para confirmar que la escritura
+  normal sigue funcionando.
+
 ### Reto 2: benchmark del cálculo del panel
 
 ```bash
@@ -122,7 +124,13 @@ build/bench.exe                                             # AOT, como en relea
   (`test/s9_reto2_generador_test.dart`) verifican que el generador es
   reproducible y que el cálculo con 10 000 movimientos cuadra con la suma
   directa.
-- Resultados y decisión sobre `compute`:
+- **Hallazgo:** la serie del saldo diario (S8 · Reto 1) tardaba **111.9 ms**
+  con 10 000 movimientos (AOT), porque creaba un `DateTime` local por
+  movimiento. Con una clave entera `aaaammdd` bajó a **10.9 ms** (10×) y el
+  panel completo entra en un frame.
+- **Decisión:** no usar `compute`. En isolate el `build` tarda 3.4–3.8 ms
+  contra 1.9–2.0 ms en el hilo principal, porque copiar los datos cuesta más
+  que calcular. Tablas de antes y después y cuándo reconsiderarlo:
   [`docs/benchmark_panel.md`](docs/benchmark_panel.md).
 
 ### Reto 3: escaneo de secretos
@@ -138,7 +146,9 @@ C:\dev\gitleaks\gitleaks.exe dir . --redact -v   # archivos actuales
 - Decisión: **regenerar y restringir la clave** en Google Cloud (paquete
   `pe.edu.unsaac.wallet_unsaac` + SHA-1) y no reescribir el historial, para
   no romper los hashes y etiquetas de las sesiones 1 a 8. El hallazgo
-  revisado se registra en `.gitleaksignore` después de regenerar la clave.
+  revisado se registra en `.gitleaksignore`. El 27/12/2026 la clave se
+  restringió y regeneró, y la anterior se eliminó. Reescaneo: «no leaks
+  found».
 - Proceso, comparación de opciones y registro de la rotación:
   [`docs/escaneo_secretos.md`](docs/escaneo_secretos.md).
 

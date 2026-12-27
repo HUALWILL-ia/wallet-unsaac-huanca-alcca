@@ -15,9 +15,9 @@ Foundation, 2026).
 | Firestore | Campos y tipos validados en `transactions` | ✔ | `validTransaction`: `hasOnly`, tipos, tamaños y montos |
 | Firestore | Auditoría con hora del servidor y autor | ✔ | `validCreateAudit` / `validUpdateAudit` (S6 · Reto 3) |
 | Firestore | Reglas publicadas, no en modo de prueba | ✔ | Se publicaron en S5; revisar en la consola que no haya `allow read, write: if true` |
-| Firestore | Probadas con dos usuarios | ✔ manual · automáticas en el Reto 1 | Prueba manual de S5; 13 pruebas con el emulador en `firestore-tests/` |
+| Firestore | Probadas con dos usuarios | ✔ | Prueba manual de S5 y 13/13 pruebas con el emulador en `firestore-tests/` |
 | Secretos | Sin claves en el árbol actual | ✔ | `lib/firebase_options.dart` es plantilla `REEMPLAZAR_...`; escaneo del Reto 3 |
-| Secretos | Sin claves en el historial | ⚠ | Hallazgo H1 |
+| Secretos | Sin claves válidas en el historial | ✔ | La única clave del historial (H1) se regeneró y la anterior se eliminó; `gitleaks git`: «no leaks found» |
 | Secretos | Configuración con `--dart-define` | ✔ | `lib/core/config/api_config.dart` (S7) |
 | Secretos | `.gitignore` cubre credenciales | ✔ | `google-services.json`, `GoogleService-Info.plist`, `key.properties`, `*.jks`, `*.keystore`, `serviceAccountKey.json`, `firebase.json`, `dart_defines.local.json`, `/coverage/`, `/build/` |
 | Código | Sin `print`/`debugPrint` ni registro de tokens o cabeceras | ✔ | `grep` en `lib/` sin resultados |
@@ -33,10 +33,10 @@ documentación.
 
 | # | Prioridad | Hallazgo | Corrección |
 |---|---|---|---|
-| H1 | Alta (seguridad) | El commit `05c5718` (Sesión 1) y la etiqueta `sesion-01-retos` contienen la API key de Android en `lib/firebase_options.dart`. El árbol actual ya no la tiene. | Reto 3: escaneo con gitleaks; la clave se regenera y restringe en Google Cloud, sin reescribir el historial (`docs/escaneo_secretos.md`). |
-| H2 | Media (seguridad) | `users/{uid}` permite al dueño crear o editar el documento de perfil con cualquier campo (sin `hasOnly`). La app no escribe ese documento. | Reto 1: `allow create, update, delete: if false;` en `firestore.rules`, con una prueba del emulador. Pendiente: publicar la regla en la consola. |
+| H1 | Alta (seguridad) | El commit `05c5718` (Sesión 1) y la etiqueta `sesion-01-retos` contienen la API key de Android en `lib/firebase_options.dart`. El árbol actual ya no la tiene. | **Corregido** en el Reto 3: la clave, que no tenía restricciones, se restringió a la app Android, se regeneró y la anterior se eliminó (27/12/2026, ver el registro en `docs/escaneo_secretos.md`). Historial sin reescribir. |
+| H2 | Media (seguridad) | `users/{uid}` permite al dueño crear o editar el documento de perfil con cualquier campo (sin `hasOnly`). La app no escribe ese documento. | **Corregido** en el Reto 1: `allow create, update, delete: if false;`, 13/13 pruebas en el emulador y regla publicada en la consola el 27/12/2026, 10:27. La app sigue registrando movimientos. |
 | H3 | Media (seguridad) | Si se compila con `EXCHANGE_RATE_API_KEY`, la clave queda dentro del APK y se puede extraer. | Para Play Store, no compilar con la clave (se usa el acceso abierto) o mover la llamada a un backend propio. |
-| H4 | Baja (calidad) | Las reglas solo se habían probado a mano. | Reto 1: 13 pruebas con el emulador (`firestore-tests/`). |
+| H4 | Baja (calidad) | Las reglas solo se habían probado a mano. | **Corregido** en el Reto 1: 13 pruebas con el emulador (`firestore-tests/`), 13/13 aprobadas. |
 | H5 | Baja (documentación) | La corrección de colores del panel (`c8aeb12`) se perdió al integrar los retos de la S8. | Reaplicar antes de la compilación de release de la S10. |
 | H6 | Baja (calidad) | La billetera dice «resumen de tus finanzas en noviembre de 2026» con texto fijo (`wallet_home_page.dart:425`), aunque ya es diciembre. | Calcular el mes actual con la fecha del dispositivo antes de la release (S10). |
 
