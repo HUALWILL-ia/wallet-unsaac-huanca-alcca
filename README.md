@@ -17,7 +17,7 @@ colección por usuario; sin Firebase se usan datos de demostración en memoria.
 |---|---|
 | `flutter --version` | Flutter 3.47.5 · Dart 3.13.4 (canal estable) |
 | `flutter analyze` | Sin observaciones |
-| `flutter test` | 248 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +28 · S9: +12 · S10: +2) |
+| `flutter test` | 251 pruebas aprobadas (S2: 75 · S3: +38 · S4: +13 · S5: +20 · S6: +23 · S7: +37 · S8: +28 · S9: +12 · S10: +2 · R3: +3) |
 | `flutter test integration_test/app_test.dart -d emulator-5554` | 1 prueba de integración (acceso → billetera → panel) |
 | Plataforma | Android (`applicationId` `pe.edu.unsaac.wallet_unsaac`) |
 
@@ -50,7 +50,7 @@ subir. La guía indica que la publicación pública es opcional.
 # 2. Credenciales locales
 Copy-Item android\key.properties.example android\key.properties
 # 3. AAB ofuscado
-flutter build appbundle --release --obfuscate --split-debug-info=build/symbols
+flutter build appbundle --flavor prod --release --obfuscate --split-debug-info=build/symbols
 ```
 
 - `android/app/build.gradle.kts` firma con `key.properties` si existe; si no,
@@ -69,6 +69,30 @@ flutter build appbundle --release --obfuscate --split-debug-info=build/symbols
 | [`docs/politica_privacidad.md`](docs/politica_privacidad.md) | Borrador de política de privacidad |
 | [`docs/manual_usuario.md`](docs/manual_usuario.md) · [`docs/manual_tecnico.md`](docs/manual_tecnico.md) | Manuales |
 | [`docs/guion_video.md`](docs/guion_video.md) · [`docs/poster.md`](docs/poster.md) | Guion del video y estructura del póster |
+
+### Reto 2: integración continua
+
+[![CI](https://github.com/HUALWILL-ia/wallet-unsaac-huanca-alcca/actions/workflows/ci.yml/badge.svg)](https://github.com/HUALWILL-ia/wallet-unsaac-huanca-alcca/actions/workflows/ci.yml)
+
+`.github/workflows/ci.yml` corre en cada push: `flutter analyze`,
+`flutter test --coverage`, las 13 pruebas de reglas con el emulador y gitleaks
+sobre todo el historial. El AAB firmado se genera solo a mano o con una
+etiqueta `v*`, con la firma armada desde secretos de GitHub, y guarda el AAB
+y los símbolos 7 días. Detalle y configuración de secretos:
+[`docs/ci.md`](docs/ci.md).
+
+### Reto 3: flavors de entorno
+
+```bash
+flutter run --flavor dev --dart-define-from-file=env/dev.json    # Wallet UNSAAC Dev, datos locales
+flutter run --flavor prod --dart-define-from-file=env/prod.json  # Wallet UNSAAC, Firebase
+```
+
+`dev` tiene `applicationId` `.dev` y otro nombre, y **no inicializa
+Firebase**, así que trabaja con datos en memoria. `prod` es el flavor por
+defecto (`default-flavor: prod`), por lo que los comandos sin `--flavor`
+siguen funcionando. Detalle y razones por las que no se mezclan los datos:
+[`docs/flavors.md`](docs/flavors.md).
 
 **Seguridad de los datos:** correo, ID de usuario, nombre visible y
 movimientos (información financiera). Nada se comparte. **No** se declara
@@ -205,7 +229,7 @@ Checklist, hallazgos priorizados (H1–H5), ofuscación y revisión por pares en
 [`docs/seguridad.md`](docs/seguridad.md).
 
 ```bash
-flutter build appbundle --release --obfuscate --split-debug-info=build/symbols
+flutter build appbundle --flavor prod --release --obfuscate --split-debug-info=build/symbols
 ```
 
 ## Sesión 8: panel, gráficas y avance del proyecto (D4 y E3)
